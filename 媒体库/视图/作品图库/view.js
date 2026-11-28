@@ -381,6 +381,30 @@ const importButton = actions.createEl("button", { cls: "media-gallery-add", text
 const groupButton = actions.createEl("button", { cls: "media-gallery-add is-secondary", text: "导入图组" });
 const emptyGroupButton = actions.createEl("button", { cls: "media-gallery-add is-secondary", text: "新建图组" });
 emptyGroupButton.setAttr("title", "先建一个空图组，稍后再往里放图");
+const imagine = () => app.plugins?.plugins?.["albus-imagine"];
+if (typeof imagine()?.openMediaLibraryImages === "function") {
+  const imagineButton = actions.createEl("button", {
+    cls: "media-gallery-add is-secondary",
+    text: "在 Imagine 中查看",
+    attr: { type: "button", title: "仅查看当前作品图库中的图片" },
+  });
+  imagineButton.addEventListener("click", async () => {
+    const plugin = imagine();
+    if (typeof plugin?.openMediaLibraryImages !== "function") {
+      showNotice("请先启用支持媒体库的 Imagine。");
+      return;
+    }
+    imagineButton.disabled = true;
+    try {
+      await plugin.openMediaLibraryImages(workFolder, String(page.title || page.file.name || "作品图库"));
+    } catch (error) {
+      console.warn("无法在 Imagine 中打开作品图库", error);
+      showNotice("无法在 Imagine 中打开作品图库。");
+    } finally {
+      imagineButton.disabled = false;
+    }
+  });
+}
 const groupsWrap = section.createDiv({ cls: "media-gallery-groups" });
 const hint = section.createDiv({ cls: "media-gallery-hint" });
 

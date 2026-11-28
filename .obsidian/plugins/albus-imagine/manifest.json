@@ -1,0 +1,10 @@
+{
+	"id": "albus-imagine",
+	"name": "Imagine",
+	"version": "2.1.0",
+	"minAppVersion": "1.12.1",
+	"description": "A comprehensive image management plugin for managing, inserting, resizing, viewing, and batch processing images.",
+	"author": "Albus",
+	"authorUrl": "https://github.com/AlbusGuo",
+	"isDesktopOnly": true
+}

@@ -31,7 +31,7 @@
 
 ## 需要的插件
 
-全部通过「设置 → 第三方插件 → 浏览」安装。**加粗的是必需项**，其余按需。
+除本库随附的 Imagine 外，其余通过「设置 → 第三方插件 → 浏览」安装。**加粗的是必需项**，其余按需。
 
 | 插件 | 版本 | 作用 | 必需 |
 | --- | --- | --- | --- |
@@ -40,27 +40,34 @@
 | **QuickAdd**（`quickadd`） | 2.33.1 | 「新增作品」多级菜单，套模板建笔记 | ✅ |
 | Homepage（`homepage`） | 4.6.0 | 打开 vault 直接进媒体库首页 | 推荐 |
 | **Douban**（`obsidian-douban-plugin`） | 2.5.0 | 从豆瓣抓元数据与封面 | ✅ |
-| **Imagine**（`albus-imagine`） | 2.1.0 | 图片管理：浏览、去重、删除未引用图片 | ✅ |
-| **Imagine 视图右键菜单**（`imagine-view-menu`） | 1.0.0 | 本库配套插件，给 Imagine 的视图加右键重命名/复制/删除 | ✅ |
+| **Imagine**（`albus-imagine`） | 2.1.0（媒体库定制） | 作品图库、媒体库图片筛选、附件管理及视图右键菜单 | ✅ |
 | Claudian（`realclaudian`） | 2.3.38 | 在库内与 AI 对话 | 选用 |
 
-Obsidian 版本要求 **≥ 1.13.1**（Meta Bind 的下限）。Imagine、Imagine 视图右键菜单、Claudian 仅支持桌面版。
+Obsidian 版本要求 **≥ 1.13.1**（Meta Bind 的下限）。Imagine、Claudian 仅支持桌面版。
 
 ## 安装
 
 1. 把仓库克隆或下载解压成一个文件夹，用 Obsidian「打开文件夹作为库」指向它。
-2. 按上表安装并启用插件。
+2. 按上表安装并启用插件。Imagine 已随本库提供，直接启用即可；不要用官方安装包覆盖定制版本，也无需安装原来的「Imagine 视图右键菜单」。
 3. 设置 → 外观 → CSS 代码片段 → 刷新并启用 `media-library.css`（文件已在 `.obsidian/snippets/`，没启用的话页面会很难看）。
 4. 设置 → Homepage → 启动时打开 `媒体库/首页.md`。
 5. **QuickAdd 要重建一次**：插件配置没有进仓库，需要在 QuickAdd 里重新建一个名为「新增作品」的 Multi 选择，下挂各类型模板。建完把新生成的 choice id 填进 `媒体库/视图/类型/view.js` 里对应类型的 `quickAddChoiceId`（文件顶部 `MEDIA_TYPE_DEFAULTS`，每个类型一个 id），否则首页的「新增」按钮找不到入口。
 6. 豆瓣导入：装好 Douban 插件并登录，路径与字段映射见 `媒体库/配置/豆瓣导入.json`。
+
+### 使用 Imagine
+
+- 作品页的「图库 → 在 Imagine 中查看」只显示当前作品图库的附件。
+- 命令面板的「浏览媒体库图片」只浏览 `媒体库/`；点范围提示里的「清除」恢复全库。
+- 右键视图标签可以复制或删除视图。删除视图不会删除图片。
+
+本库随附的是 [Imagine 2.1.0](https://github.com/AlbusGuo/albus-imagine/releases/tag/2.1.0) 的定制版。对应源码、构建说明及许可证见 [Imagine 本地修改说明](vendor/albus-imagine/LOCAL-CHANGES.md)。
 
 ## 仓库里没有的东西
 
 `.gitignore` 排除了以下内容，克隆下来需要自己补：
 
 - **所有图片**：`媒体库/图库/`、`媒体库/作品/封面/`、`媒体库/作品/横幅/`，只剩 `.gitkeep` 占位。
-- **插件本体**：`.obsidian/plugins/`，8 个插件约 8.7 MB。
+- **其余社区插件和个人插件设置**：仓库只带 Imagine 的程序文件，不带各插件的本地配置。
 - 工作区状态（`.obsidian/workspace.json`）、`.trash/`、Claudian 的会话记录。
 
 ## 改类型前先读这段

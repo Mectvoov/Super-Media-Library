@@ -1,0 +1,68 @@
+/**
+ * Grid Callout 样式
+ * 用于在 Obsidian 中以网格布局展示图片
+ */
+
+body .callout.callout[data-callout*=grid] {
+  max-width: unset;
+  white-space: nowrap;
+  overflow: hidden;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin: 0;
+  padding: 0;
+}
+
+body .callout.callout[data-callout*=grid].is-collapsed .callout-fold {
+  border: none;
+  padding: 5px 10px;
+}
+
+body .callout.callout[data-callout*=grid] .callout-title,
+body .callout.callout[data-callout*=grid] .callout-title :is(.callout-icon, .callout-title-inner) {
+  display: none;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content {
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content p {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, auto));
+  grid-gap: 2px;
+  align-items: center;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, auto));
+  grid-gap: 0 10px;
+  align-items: center;
+  padding-inline-start: 0;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content ul li {
+  white-space: normal;
+  padding-inline-start: 1em;
+  list-style: none;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content ul li::before {
+  content: "";
+  display: inline-block;
+  inline-size: 0;
+  margin-inline-start: -1em;
+}
+
+body .callout.callout[data-callout*=grid] .callout-content img {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  object-fit: cover;
+  margin: 0;
+}

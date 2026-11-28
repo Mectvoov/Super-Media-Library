@@ -1,0 +1,48 @@
+/**
+ * 额外的组件样式 - 头部, 文件夹选择, 文件打开配置等
+ */
+
+/* ==================== 滚动条样式 ==================== */
+.image-manager-backlinks-list::-webkit-scrollbar,
+.image-manager-preview-image-container::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+
+.image-manager-backlinks-list::-webkit-scrollbar-track,
+.image-manager-preview-image-container::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.image-manager-backlinks-list::-webkit-scrollbar-thumb,
+.image-manager-preview-image-container::-webkit-scrollbar-thumb {
+	background: var(--background-modifier-border);
+	border-radius: 5px;
+	border: 2px solid transparent;
+	background-clip: padding-box;
+}
+
+.image-manager-backlinks-list::-webkit-scrollbar-thumb:hover,
+.image-manager-preview-image-container::-webkit-scrollbar-thumb:hover {
+	background: var(--text-muted);
+	background-clip: padding-box;
+}
+
+/* ==================== 响应式调整 ==================== */
+@media (max-width: 768px) {
+	.image-manager-preview-content {
+		flex-direction: column;
+	}
+
+	.image-manager-preview-info-section {
+		width: 100%;
+		border-right: none;
+		border-top: 1px solid var(--background-modifier-border);
+		max-height: 40%;
+	}
+}
+
+/* --- Utility classes --- */
+.afm-textarea-full-width {
+	width: 100%;
+}

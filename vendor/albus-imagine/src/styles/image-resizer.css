@@ -1,0 +1,12 @@
+/**
+ * 图片调整大小插件样式
+ */
+
+/* 鼠标样式类 (由 ResizeHandler 动态添加) */
+img.image-cursor-nwse-resize {
+	cursor: nwse-resize;
+}
+
+img.image-cursor-default {
+	cursor: default;
+}

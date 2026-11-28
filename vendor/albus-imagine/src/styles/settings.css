@@ -1,0 +1,99 @@
+/**
+ * 设置页面样式
+ * 设置标签导航; 内容与滚动由 Obsidian 设置面板负责.
+ */
+
+.afm-settings-root {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	position: relative;
+	overflow: hidden;
+}
+
+/* 固定顶部标签栏 */
+.afm-settings-tabs {
+	display: flex;
+	justify-content: flex-start;
+	border-bottom: 1px solid var(--background-modifier-border);
+	overflow-x: auto;
+	padding: 0;
+	margin: 0;
+	flex-shrink: 0;
+}
+
+.afm-settings-tabs::-webkit-scrollbar {
+	display: none;
+}
+
+.afm-settings-tab {
+	padding: 4px 8px;
+	margin-bottom: -1px;
+	border: 1px solid transparent;
+	border-radius: 5px 5px 0 0;
+	cursor: pointer;
+	font-size: var(--font-ui-medium);
+	font-weight: 500;
+	color: var(--text-muted);
+	transition: color .1s ease;
+	border-bottom: 2px solid transparent;
+	user-select: none;
+}
+
+.afm-settings-tab:hover {
+	color: var(--text-normal);
+	border-radius: 5px 5px 0 0;
+	border-bottom-color: var(--interactive-accent);
+}
+
+.afm-settings-tab.is-active {
+	color: var(--text-normal);
+	font-weight: 600;
+	border-bottom-color: var(--interactive-accent);
+}
+
+.afm-settings-scroll {
+	flex: 1 1 0;
+	min-height: 0;
+	overflow-y: auto;
+}
+
+.afm-settings-content {
+	padding-top: 16px;
+}
+
+.afm-settings-content .setting-group + .setting-item-heading {
+	margin-top: 1.5em;
+}
+
+/* 保留 SettingGroup 的 Obsidian 原生卡片, 内边距与分隔线. */
+.afm-settings-root .setting-group {
+	margin-bottom: 2em;
+}
+
+.afm-settings-root .setting-item-info .setting-item-description {
+	overflow: visible;
+}
+
+
+/* 输入框适应容器宽度 */
+.afm-settings-root .setting-item-control {
+	flex-wrap: wrap;
+	gap: 0.5em;
+}
+
+.afm-settings-root .setting-item-control input[type="text"] {
+	flex: 1;
+	min-width: 100px;
+	max-width: 100%;
+}
+
+/* 移动端优化 */
+.is-mobile .afm-settings-tabs {
+	overflow-x: scroll;
+}
+
+.is-mobile .afm-settings-tab {
+	min-width: auto;
+	padding: 4px 6px;
+}
