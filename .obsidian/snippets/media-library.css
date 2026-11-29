@@ -1126,17 +1126,31 @@ body.theme-dark:not([data-media-library-theme]) :is(.media-library-home, .media-
   --ks-brand-gold: #e5c46d;
   --ks-brand-lavender: #b2a4dc;
 
-  /* Category Identity (9 media types + memory palace) */
+  /* Category Identity: Decorative Pigment + WCAG-AA Accessible Foreground */
   --ks-cat-movie: #85a2ff;
+  --ks-cat-movie-fg: #a7bdff;
   --ks-cat-tv: #a283f4;
+  --ks-cat-tv-fg: #bea6ff;
   --ks-cat-anime: #4dd0e1;
+  --ks-cat-anime-fg: #79e0ee;
   --ks-cat-game: #f49b7d;
+  --ks-cat-game-fg: #ffb49c;
   --ks-cat-book: #e5c46d;
+  --ks-cat-book-fg: #f2d789;
   --ks-cat-music: #b2a4dc;
+  --ks-cat-music-fg: #cbbff0;
   --ks-cat-documentary: #6da9de;
+  --ks-cat-documentary-fg: #90c3f0;
   --ks-cat-variety: #e284b5;
+  --ks-cat-variety-fg: #f2a3cc;
   --ks-cat-short-drama: #eea26a;
+  --ks-cat-short-drama-fg: #f7bd90;
   --ks-cat-memory-palace: #b5c3ee;
+  --ks-cat-memory-palace-fg: #cfd9f7;
+  --ks-cat-tint-alpha: 13%;
+  --ks-cat-border-alpha: 28%;
+  --ks-cat-hover-alpha: 21%;
+  --ks-cat-selected-alpha: 25%;
 
   /* Layered Neutral Surfaces */
   --ks-surface-page: #151722;
@@ -1146,7 +1160,26 @@ body.theme-dark:not([data-media-library-theme]) :is(.media-library-home, .media-
   --ks-surface-tinted-hover: #333952;
   --ks-surface-modal: #1d2131;
 
-  /* Typography */
+  /* Typography Tokens */
+  --ks-font-sans: var(--font-interface, var(--font-text, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif));
+  --ks-text-hero: clamp(1.75rem, 3.8cqi, 2.35rem);
+  --ks-text-page: clamp(1.65rem, 3.2vw, 2.25rem);
+  --ks-text-section: 1.1875rem;
+  --ks-text-card: 0.9375rem;
+  --ks-text-body: 0.875rem;
+  --ks-text-meta: 0.8125rem;
+  --ks-text-micro: 0.75rem;
+  --ks-weight-hero: 700;
+  --ks-weight-heading: 620;
+  --ks-weight-semibold: 580;
+  --ks-weight-medium: 500;
+  --ks-weight-regular: 400;
+  --ks-leading-tight: 1.15;
+  --ks-leading-snug: 1.35;
+  --ks-leading-normal: 1.55;
+  --ks-leading-relaxed: 1.7;
+  --ks-tracking-hero: -0.03em;
+  --ks-tracking-heading: -0.015em;
   --ks-text-primary: #f5f5f7;
   --ks-text-secondary: #a4a8b8;
   --ks-text-tertiary: #888da3;
@@ -1154,7 +1187,34 @@ body.theme-dark:not([data-media-library-theme]) :is(.media-library-home, .media-
   --ks-text-accent-hover: #b4c7ff;
   --ks-text-on-brand: #ffffff;
 
+  /* Spacing, Radius & Motion Tokens */
+  --ks-space-1: 4px;
+  --ks-space-2: 8px;
+  --ks-space-3: 12px;
+  --ks-space-4: 16px;
+  --ks-space-5: 20px;
+  --ks-space-6: 24px;
+  --ks-space-7: 28px;
+  --ks-space-8: 32px;
+  --ks-section-gap: 24px;
+  --ks-card-pad: 16px;
+  --ks-card-pad-sm: 12px;
+  --ks-card-pad-lg: 20px;
+  --ks-content-max-home: 920px;
+  --ks-radius-xs: 6px;
+  --ks-radius-sm: 8px;
+  --ks-radius-md: 11px;
+  --ks-radius-lg: 14px;
+  --ks-radius-xl: 18px;
+  --ks-radius-pill: 999px;
+  --ks-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ks-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ks-duration-fast: 110ms;
+  --ks-duration-normal: 160ms;
+  --ks-duration-smooth: 220ms;
+
   /* Borders & Elevation */
+  --ks-border-width: 1px;
   --ks-border-subtle: #333951;
   --ks-border-strong: #4a5375;
   --ks-border-accent: color-mix(in srgb, #91abff 42%, #333951);
@@ -1162,6 +1222,12 @@ body.theme-dark:not([data-media-library-theme]) :is(.media-library-home, .media-
   --ks-shadow-card-hover: 0 4px 12px rgb(4 6 14 / 42%), 0 14px 28px rgb(8 14 38 / 32%);
   --ks-shadow-poster: 0 6px 18px rgb(4 6 14 / 40%);
   --ks-shadow-modal: 0 24px 64px rgb(3 5 12 / 58%);
+  --ks-elevation-1: var(--ks-shadow-card);
+  --ks-elevation-2: var(--ks-shadow-card-hover);
+  --ks-elevation-3: var(--ks-shadow-modal);
+  --ks-elevation-poster: var(--ks-shadow-poster);
+  --ks-elevation-cta: 0 3px 12px rgb(0 47 167 / 34%), inset 0 1px 0 rgb(255 255 255 / 20%);
+  --ks-elevation-cta-hover: 0 5px 16px rgb(0 47 167 / 44%), inset 0 1px 0 rgb(255 255 255 / 24%);
 
   /* Interactive States */
   --ks-state-hover: #2c3148;
@@ -1265,17 +1331,31 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   --ks-brand-gold: #d9b65d;
   --ks-brand-lavender: #9484c2;
 
-  /* Category Identity (9 media types + memory palace) */
+  /* Category Identity: Decorative Pigment + WCAG-AA Accessible Foreground */
   --ks-cat-movie: #002fa7;
+  --ks-cat-movie-fg: #002fa7;
   --ks-cat-tv: #7954d1;
+  --ks-cat-tv-fg: #5b38b2;
   --ks-cat-anime: #22a5b6;
+  --ks-cat-anime-fg: #0f6d7a;
   --ks-cat-game: #e37451;
+  --ks-cat-game-fg: #b24423;
   --ks-cat-book: #c49a36;
+  --ks-cat-book-fg: #83610d;
   --ks-cat-music: #8978b8;
+  --ks-cat-music-fg: #5d4c8e;
   --ks-cat-documentary: #2d6ea8;
+  --ks-cat-documentary-fg: #1d578b;
   --ks-cat-variety: #c95a92;
+  --ks-cat-variety-fg: #9a3267;
   --ks-cat-short-drama: #d98245;
+  --ks-cat-short-drama-fg: #9e4f16;
   --ks-cat-memory-palace: #1d2c5c;
+  --ks-cat-memory-palace-fg: #1d2c5c;
+  --ks-cat-tint-alpha: 8%;
+  --ks-cat-border-alpha: 22%;
+  --ks-cat-hover-alpha: 14%;
+  --ks-cat-selected-alpha: 17%;
 
   /* Layered Neutral Surfaces */
   --ks-surface-page: #f2f4fa;
@@ -1285,7 +1365,26 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   --ks-surface-tinted-hover: #dae2f1;
   --ks-surface-modal: #f6f8fd;
 
-  /* Typography */
+  /* Typography Tokens */
+  --ks-font-sans: var(--font-interface, var(--font-text, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", sans-serif));
+  --ks-text-hero: clamp(1.75rem, 3.8cqi, 2.35rem);
+  --ks-text-page: clamp(1.65rem, 3.2vw, 2.25rem);
+  --ks-text-section: 1.1875rem;
+  --ks-text-card: 0.9375rem;
+  --ks-text-body: 0.875rem;
+  --ks-text-meta: 0.8125rem;
+  --ks-text-micro: 0.75rem;
+  --ks-weight-hero: 700;
+  --ks-weight-heading: 620;
+  --ks-weight-semibold: 580;
+  --ks-weight-medium: 500;
+  --ks-weight-regular: 400;
+  --ks-leading-tight: 1.15;
+  --ks-leading-snug: 1.35;
+  --ks-leading-normal: 1.55;
+  --ks-leading-relaxed: 1.7;
+  --ks-tracking-hero: -0.03em;
+  --ks-tracking-heading: -0.015em;
   --ks-text-primary: #1d1d1f;
   --ks-text-secondary: #6e6e73;
   --ks-text-tertiary: #767b8d;
@@ -1293,7 +1392,34 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   --ks-text-accent-hover: #00217a;
   --ks-text-on-brand: #ffffff;
 
+  /* Spacing, Radius & Motion Tokens */
+  --ks-space-1: 4px;
+  --ks-space-2: 8px;
+  --ks-space-3: 12px;
+  --ks-space-4: 16px;
+  --ks-space-5: 20px;
+  --ks-space-6: 24px;
+  --ks-space-7: 28px;
+  --ks-space-8: 32px;
+  --ks-section-gap: 24px;
+  --ks-card-pad: 16px;
+  --ks-card-pad-sm: 12px;
+  --ks-card-pad-lg: 20px;
+  --ks-content-max-home: 920px;
+  --ks-radius-xs: 6px;
+  --ks-radius-sm: 8px;
+  --ks-radius-md: 11px;
+  --ks-radius-lg: 14px;
+  --ks-radius-xl: 18px;
+  --ks-radius-pill: 999px;
+  --ks-ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ks-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ks-duration-fast: 110ms;
+  --ks-duration-normal: 160ms;
+  --ks-duration-smooth: 220ms;
+
   /* Borders & Elevation */
+  --ks-border-width: 1px;
   --ks-border-subtle: #d8e0ef;
   --ks-border-strong: #b6c3de;
   --ks-border-accent: color-mix(in srgb, #002fa7 28%, #d8e0ef);
@@ -1301,6 +1427,12 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   --ks-shadow-card-hover: 0 4px 12px rgb(0 47 167 / 8%), 0 12px 24px rgb(15 28 66 / 7%);
   --ks-shadow-poster: 0 4px 14px rgb(15 28 66 / 10%);
   --ks-shadow-modal: 0 22px 58px rgb(15 26 58 / 18%);
+  --ks-elevation-1: var(--ks-shadow-card);
+  --ks-elevation-2: var(--ks-shadow-card-hover);
+  --ks-elevation-3: var(--ks-shadow-modal);
+  --ks-elevation-poster: var(--ks-shadow-poster);
+  --ks-elevation-cta: 0 3px 12px rgb(0 47 167 / 26%), inset 0 1px 0 rgb(255 255 255 / 20%);
+  --ks-elevation-cta-hover: 0 5px 16px rgb(0 47 167 / 34%), inset 0 1px 0 rgb(255 255 255 / 24%);
 
   /* Interactive States */
   --ks-state-hover: #e5eaf6;
@@ -10635,4 +10767,553 @@ body[data-media-library-theme="dark"] .popover.hover-popover:not(.hover-editor):
 
 .media-type-picker-card:active {
   transform: scale(0.985);
+}
+
+/* ==========================================================================
+   Klein Spectrum 2.0 — UI Craftsmanship, Adaptive Layout, Typography & Motion
+   Preserves 5e87357 visual identity while elevating consistency and finish.
+   ========================================================================== */
+
+/* --- 6-Role Category Color Derivation (Decorative / Accessible FG / Tint / Border / Hover / Selected) --- */
+:is(.media-library-home, .media-library-page, .media-library-note, .modal.media-type-picker-modal, .modal.media-type-manager-modal) :is(
+  .media-home-category, .media-home-type, .media-home-active-type, .media-home-active-item,
+  .media-home-backlog-chip, .media-home-poster-visual, .media-search-card,
+  .media-category-page, .media-category-card, .media-work-hero,
+  .media-collection-member-chips .is-type, .media-review-type-row,
+  .media-type-picker-card, .media-type-manager-row
+) {
+  --ks-cat-decor: var(--media-type-color, var(--media-search-accent, var(--ks-brand-klein-accessible)));
+  --ks-cat-fg: var(--media-type-fg, var(--ks-text-accent));
+  --ks-cat-tint: color-mix(in srgb, var(--ks-cat-decor) var(--ks-cat-tint-alpha, 8%), var(--ks-surface-elevated));
+  --ks-cat-border: color-mix(in srgb, var(--ks-cat-decor) var(--ks-cat-border-alpha, 22%), var(--ks-border-subtle));
+  --ks-cat-hover: color-mix(in srgb, var(--ks-cat-decor) var(--ks-cat-hover-alpha, 14%), var(--ks-surface-elevated));
+  --ks-cat-selected: color-mix(in srgb, var(--ks-cat-decor) var(--ks-cat-selected-alpha, 17%), var(--ks-surface-elevated));
+}
+
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-movie,
+.media-library-note:has(.media-work-hero.is-movie) { --media-type-fg: var(--ks-cat-movie-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-tv,
+.media-library-note:has(.media-work-hero.is-tv) { --media-type-fg: var(--ks-cat-tv-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-anime,
+.media-library-note:has(.media-work-hero.is-anime) { --media-type-fg: var(--ks-cat-anime-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-game,
+.media-library-note:has(.media-work-hero.is-game) { --media-type-fg: var(--ks-cat-game-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-book,
+.media-library-note:has(.media-work-hero.is-book) { --media-type-fg: var(--ks-cat-book-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-music,
+.media-library-note:has(.media-work-hero.is-music) { --media-type-fg: var(--ks-cat-music-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-documentary,
+.media-library-note:has(.media-work-hero.is-documentary) { --media-type-fg: var(--ks-cat-documentary-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-variety,
+.media-library-note:has(.media-work-hero.is-variety) { --media-type-fg: var(--ks-cat-variety-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-short_drama,
+.media-library-note:has(.media-work-hero.is-short_drama) { --media-type-fg: var(--ks-cat-short-drama-fg); }
+:is(.media-library-home, .media-library-page, .media-library-note, .modal) .is-memory-palace { --media-type-fg: var(--ks-cat-memory-palace-fg); }
+
+/* Apply accessible category foregrounds to all small category badges and labels */
+.media-library-home .media-home-type,
+.media-library-home .media-home-backlog-chip,
+.media-search-app .media-search-badge.is-type,
+.media-collection-member-chips .is-type,
+.media-library-note:has(.media-work-hero) .media-work-genres span {
+  border-color: var(--ks-cat-border);
+  background: var(--ks-cat-tint);
+  color: var(--ks-cat-fg);
+  font-weight: var(--ks-weight-medium);
+}
+
+.media-library-home .media-home-active-type,
+.media-category-page .media-category-filters button.is-active,
+.media-category-page .media-category-status.is-进行中 {
+  color: var(--ks-cat-fg);
+}
+
+/* --- Refined Chinese Typography & Tabular Numerals --- */
+:is(.media-library-home, .media-library-page, .media-library-note) {
+  font-family: var(--ks-font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.media-library-home .media-home-identity h1 {
+  font-size: var(--ks-text-hero);
+  font-weight: var(--ks-weight-hero);
+  letter-spacing: var(--ks-tracking-hero);
+  line-height: var(--ks-leading-tight);
+}
+
+.media-library-home .media-home-section-heading h2,
+.media-review-app .media-review-section-title h2,
+.media-library-settings .media-library-setting-group h2,
+.media-collection-layout .media-collection-members-header h2 {
+  font-size: var(--ks-text-section);
+  font-weight: var(--ks-weight-heading);
+  letter-spacing: var(--ks-tracking-heading);
+  line-height: var(--ks-leading-snug);
+}
+
+.media-category-page .media-category-title-row h1,
+.media-library-note .media-work-title,
+.media-review-app .media-review-heading-line h1,
+.media-collection-layout .media-collection-title {
+  font-weight: var(--ks-weight-hero);
+  letter-spacing: var(--ks-tracking-heading);
+}
+
+.media-library-home .media-home-active-title,
+.media-library-home .media-home-poster-title,
+.media-library-home .media-home-backlog-title,
+.media-library-home .media-home-category-name,
+.media-search-app .media-search-card-title,
+.media-category-page .media-category-card-title,
+.media-review-app .media-review-highlight-title {
+  font-weight: var(--ks-weight-semibold);
+  line-height: var(--ks-leading-snug);
+}
+
+.media-library-nav-shell .media-library-nav-link,
+.media-library-home .media-home-main-action,
+.media-library-home .media-home-backlog-action,
+.media-category-page .media-category-add,
+.media-search-app .media-search-type-filters button {
+  font-weight: var(--ks-weight-semibold);
+}
+
+.media-library-nav-shell .media-library-nav-link:not([aria-current]),
+.media-search-app .media-search-type-filters button:not(.is-active) {
+  color: color-mix(in srgb, var(--ks-text-secondary) 80%, var(--ks-text-primary)) !important;
+}
+
+.media-library-home .media-home-subtitle,
+.media-library-home .media-home-stat-label,
+.media-library-home .media-home-category-count,
+.media-review-app .media-review-heading-note,
+.media-review-app .media-review-stat-label,
+.media-review-app .media-review-investment-label,
+.media-library-settings .media-library-setting-group p {
+  line-height: var(--ks-leading-normal);
+}
+
+/* Enforce tabular numerals on every metric, count, date, rating, and progress indicator */
+:is(
+  .media-home-subtitle, .media-home-stat-value, .media-home-category-count,
+  .media-home-progress-value, .media-home-rating, .media-home-backlog-date,
+  .media-search-badge, .media-search-type-count, .media-category-count,
+  .media-progress-number, .media-progress-output, .media-work-rating-value,
+  .media-review-stat-value, .media-review-month-count, .media-review-month-label,
+  .media-review-type-count, .media-review-investment-value, .media-review-highlight-rating
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Homepage Layout Refinement: Unified 920px Rhythm & Adaptive Continue Experiencing --- */
+.media-library-home .markdown-preview-sizer,
+.media-library-home .cm-sizer {
+  max-width: var(--ks-content-max-home);
+}
+
+.media-home-dashboard > .media-home-next,
+.media-home-library-column {
+  max-inline-size: 100%;
+}
+
+.media-library-home .media-home-header {
+  margin-bottom: var(--ks-section-gap);
+  padding: var(--ks-space-4) var(--ks-space-5);
+  border-radius: var(--ks-radius-xl);
+}
+
+.media-library-home .media-home-active,
+.media-library-home .media-home-summary,
+.media-home-dashboard > .media-home-next {
+  margin-bottom: var(--ks-section-gap);
+}
+
+.media-library-home .media-home-section-heading {
+  min-height: 36px;
+  margin-bottom: var(--ks-space-3);
+}
+
+/* Consistent active-item internal padding & Apple-clean link styling */
+.media-library-home .media-home-active-list {
+  padding: var(--ks-space-2);
+  border-radius: var(--ks-radius-xl);
+  gap: var(--ks-space-2);
+}
+
+.media-library-home .media-home-active-item {
+  padding: var(--ks-space-3) 14px;
+  border: var(--ks-border-width) solid transparent;
+  border-bottom: 0;
+  border-radius: var(--ks-radius-lg);
+  transition:
+    background-color var(--ks-duration-normal) var(--ks-ease-standard),
+    border-color var(--ks-duration-normal) var(--ks-ease-standard),
+    opacity var(--ks-duration-normal) var(--ks-ease-standard);
+}
+
+.media-library-home .media-home-active-item:first-child {
+  padding-top: var(--ks-space-3);
+}
+
+.media-library-home .media-home-active-item:not(.is-lead):hover {
+  border-color: var(--ks-border-subtle);
+  background: color-mix(in srgb, var(--ks-surface-subtle) 65%, var(--ks-surface-elevated));
+}
+
+.media-library-home .media-home-active-item.is-lead {
+  padding: var(--ks-space-3) 14px;
+  border-color: var(--ks-cat-border);
+  background: linear-gradient(
+    135deg,
+    var(--ks-cat-tint) 0%,
+    color-mix(in srgb, var(--ks-cat-decor) 2%, var(--ks-surface-elevated)) 100%
+  );
+}
+
+.media-library-home .media-home-active-item.is-lead:hover {
+  border-color: color-mix(in srgb, var(--ks-cat-decor) 42%, var(--ks-border-subtle));
+  background: linear-gradient(
+    135deg,
+    var(--ks-cat-hover) 0%,
+    color-mix(in srgb, var(--ks-cat-decor) 4%, var(--ks-surface-elevated)) 100%
+  );
+}
+
+.media-library-home .media-home-active-list .media-home-resume-open {
+  min-height: 26px;
+  margin-top: 2px;
+  color: var(--ks-text-accent) !important;
+  font-size: var(--ks-text-micro);
+  font-weight: var(--ks-weight-medium);
+  text-decoration: none !important;
+  transition: color var(--ks-duration-fast) var(--ks-ease-standard), opacity var(--ks-duration-fast) var(--ks-ease-standard);
+}
+
+.media-library-home .media-home-active-list .media-home-resume-open:hover {
+  color: var(--ks-text-accent-hover) !important;
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+/* Adaptive Continue Experiencing columns: 0, 1, 2, or 3+ active items without dead voids */
+@container media-home (min-width: 720px) {
+  .media-library-home .media-home-active-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+    gap: var(--ks-space-3);
+    padding: var(--ks-space-3);
+  }
+
+  .media-library-home .media-home-active-list > .media-home-active-item .media-home-progress-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ks-space-2);
+  }
+
+  /* Exactly 2 active works -> 2 balanced columns, zero empty 3rd-column void */
+  .media-library-home .media-home-active-list:has(> .media-home-active-item:nth-of-type(2)):not(:has(> .media-home-active-item:nth-of-type(3))) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Exactly 1 active work -> single compact card, not stretched across full width */
+  .media-library-home .media-home-active-list:has(> .media-home-active-item:only-of-type) {
+    grid-template-columns: minmax(0, 1fr);
+    max-inline-size: 540px;
+  }
+
+  /* 0 active works -> serene full-width empty state */
+  .media-library-home .media-home-active-list:not(:has(> .media-home-active-item)) {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--ks-space-4) var(--ks-space-5);
+  }
+}
+
+/* Homepage Category Shortcuts & Stats Refinement */
+.media-library-home .media-home-categories {
+  gap: var(--ks-space-2);
+}
+
+.media-library-home .media-home-category {
+  min-height: 54px;
+  padding: 10px 10px 10px 14px;
+  border-color: var(--ks-cat-border);
+  border-radius: var(--ks-radius-md);
+  background: linear-gradient(145deg, var(--ks-cat-tint) 0%, var(--ks-surface-elevated) 100%);
+  box-shadow: 0 1px 2px rgb(15 28 66 / 4%);
+  transition:
+    background var(--ks-duration-normal) var(--ks-ease-standard),
+    border-color var(--ks-duration-normal) var(--ks-ease-standard),
+    box-shadow var(--ks-duration-normal) var(--ks-ease-standard),
+    transform var(--ks-duration-fast) var(--ks-ease-standard);
+}
+
+.media-library-home .media-home-category:hover {
+  border-color: color-mix(in srgb, var(--ks-cat-decor) 48%, var(--ks-border-subtle));
+  background: linear-gradient(145deg, var(--ks-cat-hover) 0%, var(--ks-cat-tint) 100%);
+  box-shadow: var(--ks-elevation-1);
+}
+
+.media-library-home .media-home-category:hover .media-home-category-count {
+  color: var(--ks-cat-fg);
+}
+
+.media-library-home .media-home-stats {
+  padding: 14px 6px;
+  border-radius: var(--ks-radius-xl);
+  box-shadow: var(--ks-elevation-1);
+}
+
+.media-library-home .media-home-stat {
+  border-right: var(--ks-border-width) solid var(--ks-border-subtle);
+  background: transparent;
+  box-shadow: none;
+}
+
+.media-library-home .media-home-stat::before {
+  inset: -14px 18px auto 18px;
+  border-radius: var(--ks-radius-pill);
+}
+
+.media-library-home .media-home-stat-value {
+  font-weight: var(--ks-weight-hero);
+  letter-spacing: var(--ks-tracking-heading);
+}
+
+/* --- Component Craftsmanship: Progress, Posters, Empty States, Inputs & Modals --- */
+.media-library-home .media-home-progress-fill,
+.media-library-note .media-progress-fill,
+.media-category-page .media-category-progress-fill,
+.media-review-app .media-review-type-fill,
+.media-review-app .media-review-ongoing-fill {
+  transition: width var(--ks-duration-smooth) var(--ks-ease-standard);
+}
+
+.media-library-home .media-home-progress-track {
+  height: 5px;
+}
+
+.media-library-home .media-home-progress-button:active:not(:disabled),
+.media-library-home .media-home-backlog-action:active:not(:disabled),
+.media-library-home .media-home-backlog-start:active:not(:disabled),
+.media-category-page .media-category-add:active,
+.media-library-settings button:active,
+.media-library-note .media-progress-step:active:not(:disabled),
+.media-library-note .media-progress-complete:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.media-library-home .media-home-poster-visual,
+.media-library-home .media-home-backlog-cover,
+.media-category-page .media-category-cover {
+  border-radius: var(--ks-radius-lg);
+}
+
+.media-library-home .media-home-poster-visual img,
+.media-library-home .media-home-backlog-cover img,
+.media-category-page .media-category-cover img,
+.media-search-app .media-search-cover img {
+  transition: transform var(--ks-duration-smooth) var(--ks-ease-standard);
+}
+
+/* Restrained fine-pointer hover microinteractions */
+@media (hover: hover) and (pointer: fine) {
+  .media-library-home .media-home-category:hover {
+    transform: translateY(-1px);
+  }
+
+  .media-library-home .media-home-poster:hover .media-home-poster-visual,
+  .media-library-home .media-home-backlog-card:hover .media-home-backlog-cover,
+  .media-category-page .media-category-card:hover .media-category-cover {
+    transform: translateY(-2px);
+  }
+
+  .media-library-home .media-home-poster:hover .media-home-poster-visual img,
+  .media-library-home .media-home-backlog-card:hover .media-home-backlog-cover img,
+  .media-category-page .media-category-card:hover .media-category-cover img,
+  .media-search-app .media-search-card:hover .media-search-cover img {
+    transform: scale(1.025);
+  }
+
+  .media-search-app .media-search-card:hover {
+    transform: translateY(-1px);
+  }
+
+  .media-type-picker-card:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* Unified Empty States */
+.media-home-empty,
+.media-review-empty,
+.media-search-empty,
+.media-category-empty {
+  border: var(--ks-border-width) dashed color-mix(in srgb, var(--ks-border-strong) 72%, transparent);
+  border-radius: var(--ks-radius-lg);
+  background: color-mix(in srgb, var(--ks-surface-subtle) 55%, var(--ks-surface-elevated));
+  color: var(--ks-text-secondary);
+  line-height: var(--ks-leading-normal);
+}
+
+/* Unified Search & Review Filter Controls */
+.media-review-app .media-review-year-nav select,
+.media-review-app .media-review-filters select,
+.media-review-app .media-review-year-button,
+.media-review-app .media-review-clear-month,
+.media-search-app .media-search-filters select {
+  border-color: var(--ks-border-subtle);
+  border-radius: var(--ks-radius-sm);
+  background-color: var(--ks-surface-elevated);
+  color: var(--ks-text-primary);
+  transition:
+    border-color var(--ks-duration-fast) var(--ks-ease-standard),
+    background-color var(--ks-duration-fast) var(--ks-ease-standard),
+    box-shadow var(--ks-duration-fast) var(--ks-ease-standard);
+}
+
+.media-review-app :is(select, .media-review-year-button, .media-review-clear-month):hover:not(:disabled),
+.media-search-app .media-search-filters select:hover {
+  border-color: var(--ks-border-accent);
+  background-color: var(--ks-surface-subtle);
+}
+
+.media-review-app :is(select, button):focus-visible,
+.media-search-app :is(select, button):focus-visible,
+.media-category-page :is(select, button, input):focus-visible {
+  outline: 2px solid var(--ks-brand-klein-accessible);
+  outline-offset: 2px;
+}
+
+/* Unified Type Picker Cards using 6-role category tokens */
+.media-type-picker-card {
+  border-color: var(--ks-cat-border);
+  border-radius: var(--ks-radius-lg);
+  background: linear-gradient(145deg, var(--ks-cat-tint) 0%, var(--ks-surface-elevated) 100%);
+  transition:
+    background var(--ks-duration-normal) var(--ks-ease-standard),
+    border-color var(--ks-duration-normal) var(--ks-ease-standard),
+    box-shadow var(--ks-duration-normal) var(--ks-ease-standard),
+    transform var(--ks-duration-fast) var(--ks-ease-standard);
+}
+
+.media-type-picker-card:hover {
+  border-color: color-mix(in srgb, var(--ks-cat-decor) 52%, var(--ks-border-subtle));
+  background: linear-gradient(145deg, var(--ks-cat-hover) 0%, var(--ks-cat-tint) 100%);
+  box-shadow: var(--ks-elevation-1);
+}
+
+/* --- Data Visualization Craftsmanship (Annual Review — Apple Fitness-Inspired Clarity) --- */
+.media-review-app .media-review-summary {
+  border-color: var(--ks-border-subtle);
+  border-radius: var(--ks-radius-xl);
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-elevation-1);
+}
+
+.media-review-app .media-review-stat-value {
+  font-weight: var(--ks-weight-hero);
+  letter-spacing: var(--ks-tracking-heading);
+}
+
+.media-review-app .media-review-panel {
+  padding: var(--ks-card-pad-lg);
+  border-radius: var(--ks-radius-xl);
+}
+
+.media-review-app .media-review-months {
+  padding-bottom: 4px;
+  border-bottom: var(--ks-border-width) solid color-mix(in srgb, var(--ks-border-subtle) 65%, transparent);
+}
+
+.media-review-app .media-review-month-bar {
+  min-height: 4px;
+  border-radius: var(--ks-radius-xs) var(--ks-radius-xs) 2px 2px;
+  transition:
+    height var(--ks-duration-smooth) var(--ks-ease-standard),
+    filter var(--ks-duration-fast) var(--ks-ease-standard),
+    box-shadow var(--ks-duration-normal) var(--ks-ease-standard);
+}
+
+.media-review-app .media-review-month.has-records .media-review-month-bar {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 26%);
+}
+
+.media-review-app .media-review-month.has-records:hover .media-review-month-bar {
+  filter: brightness(1.08);
+}
+
+.media-review-app .media-review-month.has-records:hover .media-review-month-count,
+.media-review-app .media-review-month.is-active .media-review-month-count {
+  color: var(--ks-text-accent);
+  font-weight: var(--ks-weight-semibold);
+}
+
+.media-review-app .media-review-type-track {
+  height: 9px;
+}
+
+.media-review-app .media-review-type-row .media-review-type-name {
+  font-weight: var(--ks-weight-medium);
+  transition: color var(--ks-duration-fast) var(--ks-ease-standard);
+}
+
+.media-review-app .media-review-type-row:hover .media-review-type-name {
+  color: var(--ks-cat-fg);
+}
+
+.media-review-app .media-review-investment-card {
+  border-radius: var(--ks-radius-lg);
+}
+
+.media-review-app .media-review-investment-card::before {
+  inset: 12px auto 12px 0;
+  width: 4px;
+  border-radius: 0 var(--ks-radius-pill) var(--ks-radius-pill) 0;
+}
+
+.media-review-app .media-review-investment-value {
+  font-weight: var(--ks-weight-hero);
+  letter-spacing: -0.015em;
+}
+
+.media-review-app .media-review-year-button:disabled {
+  opacity: 0.48;
+}
+
+.media-library-settings .media-library-setting-group .media-library-nav-link {
+  margin: 4px 8px 4px 0;
+}
+
+.media-search-app .media-search-filters select {
+  background-color: var(--ks-surface-elevated) !important;
+}
+
+/* Keep modal backdrop dark when media library is pinned to dark inside light Obsidian */
+body[data-media-library-theme="dark"] .modal-container:has(
+  .modal.media-type-picker-modal,
+  .modal.media-type-manager-modal,
+  .modal.media-metadata-editor-modal,
+  .modal.media-reflection-editor-modal,
+  .modal.media-delete-modal
+) .modal-bg {
+  background-color: rgb(6 8 18 / 68%);
+}
+
+/* --- Strict Reduced-Motion Support --- */
+@media (prefers-reduced-motion: reduce) {
+  :is(.media-library-home, .media-library-page, .media-library-note, .modal.media-type-picker-modal) {
+    --ks-duration-fast: 0ms;
+    --ks-duration-normal: 0ms;
+    --ks-duration-smooth: 0ms;
+  }
+
+  :is(.media-library-home, .media-library-page, .media-library-note, .modal) * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+
+  :is(.media-home-category, .media-home-poster-visual, .media-home-backlog-cover, .media-category-cover, .media-search-card, .media-type-picker-card, .media-library-nav-add, .media-home-main-action):is(:hover, :active),
+  :is(.media-home-poster-visual, .media-home-backlog-cover, .media-category-cover, .media-search-cover) img {
+    transform: none !important;
+  }
 }
