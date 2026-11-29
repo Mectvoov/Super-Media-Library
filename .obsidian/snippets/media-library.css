@@ -351,13 +351,15 @@
   text-decoration: none !important;
 }
 
-.media-search-card.is-book { --media-search-accent: #d9a33e; }
-.media-search-card.is-tv { --media-search-accent: #9b7cf3; }
-.media-search-card.is-movie { --media-search-accent: #e45b5b; }
-.media-search-card.is-anime { --media-search-accent: #34a9d6; }
-.media-search-card.is-game { --media-search-accent: #50c985; }
-.media-search-card.is-variety { --media-search-accent: #e56bb3; }
-.media-search-card.is-documentary { --media-search-accent: #6f8fe8; }
+.media-search-card.is-book { --media-search-accent: var(--ks-cat-book); }
+.media-search-card.is-tv { --media-search-accent: var(--ks-cat-tv); }
+.media-search-card.is-movie { --media-search-accent: var(--ks-cat-movie); }
+.media-search-card.is-anime { --media-search-accent: var(--ks-cat-anime); }
+.media-search-card.is-game { --media-search-accent: var(--ks-cat-game); }
+.media-search-card.is-music { --media-search-accent: var(--ks-cat-music); }
+.media-search-card.is-variety { --media-search-accent: var(--ks-cat-variety); }
+.media-search-card.is-documentary { --media-search-accent: var(--ks-cat-documentary); }
+.media-search-card.is-short_drama { --media-search-accent: var(--ks-cat-short-drama); }
 
 .media-search-cover {
   display: grid;
@@ -452,21 +454,29 @@
 }
 
 .media-search-badge.is-status.is-进行中 {
-  color: var(--text-accent);
+  background: color-mix(in srgb, var(--ks-semantic-active) 12%, transparent);
+  color: var(--ks-semantic-active);
 }
 
 .media-search-badge.is-status.is-已完成 {
-  color: #64bd7b;
+  background: color-mix(in srgb, var(--ks-semantic-success) 13%, transparent);
+  color: var(--ks-semantic-success);
+}
+
+.media-search-badge.is-status.is-暂停 {
+  background: color-mix(in srgb, var(--ks-semantic-warning) 13%, transparent);
+  color: var(--ks-semantic-warning);
 }
 
 .media-search-badge.is-status.is-弃置 {
-  color: var(--text-faint);
+  background: color-mix(in srgb, var(--ks-semantic-danger) 11%, transparent);
+  color: var(--ks-semantic-danger);
 }
 
 .media-search-badge.is-rating {
   margin-left: auto;
   background: transparent;
-  color: #e7aa62;
+  color: var(--ks-semantic-rating);
 }
 
 .media-search-card-genres,
@@ -1091,7 +1101,8 @@
   }
 }
 
-/* Media-library appearance can follow Obsidian or be pinned independently. */
+/* Media-library appearance can follow Obsidian or be pinned independently.
+   Experimental UI Theme: Klein Spectrum (scoped strictly to media-library views & modals). */
 body[data-media-library-theme="dark"] :is(
   .media-library-home, .media-library-page, .media-library-note,
   .modal.media-type-picker-modal, .modal.media-type-manager-modal, .modal.media-delete-modal,
@@ -1104,40 +1115,128 @@ body[data-media-library-theme="dark"] :is(
   .prompt:has(input.prompt-input[placeholder^="选择一项内容"])
 ),
 body.theme-dark:not([data-media-library-theme]) :is(.media-library-home, .media-library-page, .media-library-note) {
-  --background-primary: #141417;
-  --background-primary-alt: #1b1b1f;
-  --background-secondary: #29292f;
-  --background-secondary-alt: #33333b;
-  --background-modifier-border: #3b3b43;
-  --background-modifier-border-hover: #51515c;
-  --background-modifier-hover: #303036;
-  --background-modifier-active-hover: #383840;
-  --background-modifier-box-shadow: #000000;
-  --background-modifier-form-field: #1b1b1f;
-  --background-modifier-form-field-highlighted: #33333b;
-  --background-modifier-border-focus: #68b0ff;
-  --interactive-normal: #29292f;
-  --interactive-hover: #33333b;
-  --modal-background: #232328;
-  --prompt-background: #232328;
-  --text-normal: #f4f4f7;
-  --text-muted: #b5b5c1;
-  --text-faint: #9595a1;
-  --text-accent: #78b8ff;
-  --text-accent-hover: #a1ceff;
-  --interactive-accent: #68b0ff;
-  --interactive-accent-hover: #90c4ff;
-  --text-on-accent: #081726;
-  --media-card-border: #3b3b43;
-  --media-card-bg: #232328;
-  --media-muted: #b5b5c1;
-  --media-type-text-mix: white;
-  --media-success: #65cf91;
-  --media-warning: #e2ad63;
-  --media-info: #68b9dd;
-  --media-danger: #e49a88;
-  --media-special: #c99cff;
-  --media-rating: #ffb76c;
+  /* Brand Spectrum */
+  --ks-brand-klein: #002fa7;
+  --ks-brand-klein-deep: #00227c;
+  --ks-brand-klein-soft: #5f82ff;
+  --ks-brand-klein-accessible: #91abff;
+  --ks-brand-violet: #9e7ef0;
+  --ks-brand-cyan: #4dd0e1;
+  --ks-brand-coral: #f59c7e;
+  --ks-brand-gold: #e5c46d;
+  --ks-brand-lavender: #b2a4dc;
+
+  /* Category Identity (9 media types + memory palace) */
+  --ks-cat-movie: #85a2ff;
+  --ks-cat-tv: #a283f4;
+  --ks-cat-anime: #4dd0e1;
+  --ks-cat-game: #f49b7d;
+  --ks-cat-book: #e5c46d;
+  --ks-cat-music: #b2a4dc;
+  --ks-cat-documentary: #6da9de;
+  --ks-cat-variety: #e284b5;
+  --ks-cat-short-drama: #eea26a;
+  --ks-cat-memory-palace: #b5c3ee;
+
+  /* Layered Neutral Surfaces */
+  --ks-surface-page: #151722;
+  --ks-surface-subtle: #1b1e2d;
+  --ks-surface-elevated: #222637;
+  --ks-surface-tinted: #2a2f44;
+  --ks-surface-tinted-hover: #333952;
+  --ks-surface-modal: #1d2131;
+
+  /* Typography */
+  --ks-text-primary: #f5f5f7;
+  --ks-text-secondary: #a4a8b8;
+  --ks-text-tertiary: #888da3;
+  --ks-text-accent: #91abff;
+  --ks-text-accent-hover: #b4c7ff;
+  --ks-text-on-brand: #ffffff;
+
+  /* Borders & Elevation */
+  --ks-border-subtle: #333951;
+  --ks-border-strong: #4a5375;
+  --ks-border-accent: color-mix(in srgb, #91abff 42%, #333951);
+  --ks-shadow-card: 0 1px 2px rgb(4 6 14 / 36%), 0 8px 22px rgb(4 6 14 / 22%);
+  --ks-shadow-card-hover: 0 4px 12px rgb(4 6 14 / 42%), 0 14px 28px rgb(8 14 38 / 32%);
+  --ks-shadow-poster: 0 6px 18px rgb(4 6 14 / 40%);
+  --ks-shadow-modal: 0 24px 64px rgb(3 5 12 / 58%);
+
+  /* Interactive States */
+  --ks-state-hover: #2c3148;
+  --ks-state-active: #353c57;
+  --ks-focus-ring: rgb(145 171 255 / 32%);
+
+  /* Semantic Status (distinct from categories) */
+  --ks-semantic-success: #54ce94;
+  --ks-semantic-active: #91abff;
+  --ks-semantic-warning: #e6b05a;
+  --ks-semantic-danger: #ee7d8c;
+  --ks-semantic-rating: #f2c96b;
+  --ks-semantic-collection: #a283f4;
+  --ks-semantic-series: #e5c46d;
+
+  /* Curated Spectrum Gradients */
+  --ks-grad-brand-cta: linear-gradient(135deg, #274fd6 0%, #5a48c7 100%);
+  --ks-grad-brand-cta-hover: linear-gradient(135deg, #335ce4 0%, #6b56d8 100%);
+  --ks-grad-hero-ambient:
+    radial-gradient(ellipse 64% 92% at 6% 0%, rgb(0 47 167 / 32%) 0%, transparent 64%),
+    radial-gradient(ellipse 52% 84% at 94% 12%, rgb(121 84 209 / 20%) 0%, rgb(54 184 200 / 11%) 54%, transparent 78%);
+  --ks-grad-nav-active: linear-gradient(135deg, rgb(145 171 255 / 19%) 0%, rgb(158 126 240 / 16%) 100%);
+  --ks-grad-review-bar: linear-gradient(180deg, #91abff 0%, #9e7ef0 55%, #4dd0e1 100%);
+  --ks-grad-chart-bar: linear-gradient(180deg, #56d5e4 0%, #85a2ff 50%, #7f60dc 100%);
+  --ks-grad-chart-active: linear-gradient(180deg, #f8ab90 0%, #eb7d5c 100%);
+  --ks-grad-progress-ongoing: linear-gradient(90deg, #4dd0e1 0%, #85a2ff 100%);
+
+  /* Chart Tokens */
+  --ks-chart-track: rgb(164 168 184 / 13%);
+  --ks-chart-bar-empty: rgb(136 141 163 / 32%);
+  --ks-chart-movie: var(--ks-cat-movie);
+  --ks-chart-tv: var(--ks-cat-tv);
+  --ks-chart-anime: var(--ks-cat-anime);
+  --ks-chart-game: var(--ks-cat-game);
+  --ks-chart-book: var(--ks-cat-book);
+  --ks-chart-music: var(--ks-cat-music);
+  --ks-chart-documentary: var(--ks-cat-documentary);
+  --ks-chart-variety: var(--ks-cat-variety);
+  --ks-chart-short-drama: var(--ks-cat-short-drama);
+
+  /* Obsidian & Media-Library Variable Bindings */
+  --background-primary: var(--ks-surface-page);
+  --background-primary-alt: var(--ks-surface-subtle);
+  --background-secondary: var(--ks-surface-tinted);
+  --background-secondary-alt: var(--ks-surface-tinted-hover);
+  --background-modifier-border: var(--ks-border-subtle);
+  --background-modifier-border-hover: var(--ks-border-strong);
+  --background-modifier-hover: var(--ks-state-hover);
+  --background-modifier-active-hover: var(--ks-state-active);
+  --background-modifier-box-shadow: #050711;
+  --background-modifier-form-field: var(--ks-surface-subtle);
+  --background-modifier-form-field-highlighted: var(--ks-surface-tinted-hover);
+  --background-modifier-border-focus: var(--ks-brand-klein-accessible);
+  --interactive-normal: var(--ks-surface-tinted);
+  --interactive-hover: var(--ks-surface-tinted-hover);
+  --modal-background: var(--ks-surface-modal);
+  --prompt-background: var(--ks-surface-modal);
+  --text-normal: var(--ks-text-primary);
+  --text-muted: var(--ks-text-secondary);
+  --text-faint: var(--ks-text-tertiary);
+  --text-accent: var(--ks-text-accent);
+  --text-accent-hover: var(--ks-text-accent-hover);
+  --interactive-accent: var(--ks-brand-klein-accessible);
+  --interactive-accent-hover: #adc1ff;
+  --text-on-accent: #0f1428;
+  --media-card-border: var(--ks-border-subtle);
+  --media-card-bg: var(--ks-surface-elevated);
+  --media-muted: var(--ks-text-secondary);
+  --media-type-text-mix: #f5f5f7;
+  --media-success: var(--ks-semantic-success);
+  --media-warning: var(--ks-semantic-warning);
+  --media-info: var(--ks-semantic-active);
+  --media-danger: var(--ks-semantic-danger);
+  --media-special: var(--ks-brand-violet);
+  --media-rating: var(--ks-semantic-rating);
   color: var(--text-normal);
   background: var(--background-primary);
   color-scheme: dark;
@@ -1155,40 +1254,128 @@ body[data-media-library-theme="light"] :is(
   .prompt:has(input.prompt-input[placeholder^="选择一项内容"])
 ),
 body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media-library-page, .media-library-note) {
-  --background-primary: #f2f2f7;
-  --background-primary-alt: #ededf3;
-  --background-secondary: #e8e8ef;
-  --background-secondary-alt: #dedee7;
-  --background-modifier-border: #dcdce5;
-  --background-modifier-border-hover: #bdbdc9;
-  --background-modifier-hover: #e5e5ed;
-  --background-modifier-active-hover: #dcdce6;
-  --background-modifier-box-shadow: #8b95a3;
+  /* Brand Spectrum */
+  --ks-brand-klein: #002fa7;
+  --ks-brand-klein-deep: #00217a;
+  --ks-brand-klein-soft: #3d63db;
+  --ks-brand-klein-accessible: #002fa7;
+  --ks-brand-violet: #7954d1;
+  --ks-brand-cyan: #36b8c8;
+  --ks-brand-coral: #f28c6b;
+  --ks-brand-gold: #d9b65d;
+  --ks-brand-lavender: #9484c2;
+
+  /* Category Identity (9 media types + memory palace) */
+  --ks-cat-movie: #002fa7;
+  --ks-cat-tv: #7954d1;
+  --ks-cat-anime: #22a5b6;
+  --ks-cat-game: #e37451;
+  --ks-cat-book: #c49a36;
+  --ks-cat-music: #8978b8;
+  --ks-cat-documentary: #2d6ea8;
+  --ks-cat-variety: #c95a92;
+  --ks-cat-short-drama: #d98245;
+  --ks-cat-memory-palace: #1d2c5c;
+
+  /* Layered Neutral Surfaces */
+  --ks-surface-page: #f2f4fa;
+  --ks-surface-subtle: #e9eef8;
+  --ks-surface-elevated: #ffffff;
+  --ks-surface-tinted: #e5eaf5;
+  --ks-surface-tinted-hover: #dae2f1;
+  --ks-surface-modal: #f6f8fd;
+
+  /* Typography */
+  --ks-text-primary: #1d1d1f;
+  --ks-text-secondary: #6e6e73;
+  --ks-text-tertiary: #767b8d;
+  --ks-text-accent: #002fa7;
+  --ks-text-accent-hover: #00217a;
+  --ks-text-on-brand: #ffffff;
+
+  /* Borders & Elevation */
+  --ks-border-subtle: #d8e0ef;
+  --ks-border-strong: #b6c3de;
+  --ks-border-accent: color-mix(in srgb, #002fa7 28%, #d8e0ef);
+  --ks-shadow-card: 0 1px 2px rgb(15 28 66 / 5%), 0 6px 18px rgb(15 28 66 / 4%);
+  --ks-shadow-card-hover: 0 4px 12px rgb(0 47 167 / 8%), 0 12px 24px rgb(15 28 66 / 7%);
+  --ks-shadow-poster: 0 4px 14px rgb(15 28 66 / 10%);
+  --ks-shadow-modal: 0 22px 58px rgb(15 26 58 / 18%);
+
+  /* Interactive States */
+  --ks-state-hover: #e5eaf6;
+  --ks-state-active: #d9e1f2;
+  --ks-focus-ring: rgb(0 47 167 / 22%);
+
+  /* Semantic Status (distinct from categories) */
+  --ks-semantic-success: #1f7f53;
+  --ks-semantic-active: #003cc7;
+  --ks-semantic-warning: #a66617;
+  --ks-semantic-danger: #ba3d4f;
+  --ks-semantic-rating: #b57a14;
+  --ks-semantic-collection: #7954d1;
+  --ks-semantic-series: #c49a36;
+
+  /* Curated Spectrum Gradients */
+  --ks-grad-brand-cta: linear-gradient(135deg, #002fa7 0%, #2b44bc 58%, #634ac8 100%);
+  --ks-grad-brand-cta-hover: linear-gradient(135deg, #00278f 0%, #243cb0 58%, #573fbe 100%);
+  --ks-grad-hero-ambient:
+    radial-gradient(ellipse 66% 90% at 6% 0%, rgb(0 47 167 / 8.5%) 0%, transparent 62%),
+    radial-gradient(ellipse 52% 84% at 94% 10%, rgb(121 84 209 / 7.5%) 0%, rgb(54 184 200 / 5%) 54%, transparent 78%);
+  --ks-grad-nav-active: linear-gradient(135deg, rgb(0 47 167 / 11%) 0%, rgb(121 84 209 / 10%) 100%);
+  --ks-grad-review-bar: linear-gradient(180deg, #002fa7 0%, #7954d1 55%, #36b8c8 100%);
+  --ks-grad-chart-bar: linear-gradient(180deg, #36b8c8 0%, #3b5eca 48%, #002fa7 100%);
+  --ks-grad-chart-active: linear-gradient(180deg, #f28c6b 0%, #dc6a47 100%);
+  --ks-grad-progress-ongoing: linear-gradient(90deg, #002fa7 0%, #36b8c8 100%);
+
+  /* Chart Tokens */
+  --ks-chart-track: rgb(29 29 31 / 7%);
+  --ks-chart-bar-empty: rgb(118 123 141 / 30%);
+  --ks-chart-movie: var(--ks-cat-movie);
+  --ks-chart-tv: var(--ks-cat-tv);
+  --ks-chart-anime: #36b8c8;
+  --ks-chart-game: #f28c6b;
+  --ks-chart-book: #d9b65d;
+  --ks-chart-music: var(--ks-cat-music);
+  --ks-chart-documentary: var(--ks-cat-documentary);
+  --ks-chart-variety: var(--ks-cat-variety);
+  --ks-chart-short-drama: var(--ks-cat-short-drama);
+
+  /* Obsidian & Media-Library Variable Bindings */
+  --background-primary: var(--ks-surface-page);
+  --background-primary-alt: var(--ks-surface-subtle);
+  --background-secondary: var(--ks-surface-tinted);
+  --background-secondary-alt: var(--ks-surface-tinted-hover);
+  --background-modifier-border: var(--ks-border-subtle);
+  --background-modifier-border-hover: var(--ks-border-strong);
+  --background-modifier-hover: var(--ks-state-hover);
+  --background-modifier-active-hover: var(--ks-state-active);
+  --background-modifier-box-shadow: #8592b0;
   --background-modifier-form-field: #ffffff;
   --background-modifier-form-field-highlighted: #ffffff;
-  --background-modifier-border-focus: #0864ce;
+  --background-modifier-border-focus: var(--ks-brand-klein);
   --interactive-normal: #ffffff;
-  --interactive-hover: #e8e8ef;
-  --modal-background: #f7f7fb;
-  --prompt-background: #f7f7fb;
-  --text-normal: #1c1c20;
-  --text-muted: #505058;
-  --text-faint: #686873;
-  --text-accent: #0059bc;
-  --text-accent-hover: #004c9e;
-  --interactive-accent: #0864ce;
-  --interactive-accent-hover: #0756b7;
-  --text-on-accent: #ffffff;
-  --media-card-border: #dcdce5;
-  --media-card-bg: #ffffff;
-  --media-muted: #505058;
-  --media-type-text-mix: #16202a;
-  --media-success: #237f49;
-  --media-warning: #93601d;
-  --media-info: #246f9c;
-  --media-danger: #a44f40;
-  --media-special: #6846aa;
-  --media-rating: #9a5a0a;
+  --interactive-hover: var(--ks-surface-tinted);
+  --modal-background: var(--ks-surface-modal);
+  --prompt-background: var(--ks-surface-modal);
+  --text-normal: var(--ks-text-primary);
+  --text-muted: var(--ks-text-secondary);
+  --text-faint: var(--ks-text-tertiary);
+  --text-accent: var(--ks-text-accent);
+  --text-accent-hover: var(--ks-text-accent-hover);
+  --interactive-accent: var(--ks-brand-klein);
+  --interactive-accent-hover: var(--ks-brand-klein-deep);
+  --text-on-accent: var(--ks-text-on-brand);
+  --media-card-border: var(--ks-border-subtle);
+  --media-card-bg: var(--ks-surface-elevated);
+  --media-muted: var(--ks-text-secondary);
+  --media-type-text-mix: #161d33;
+  --media-success: var(--ks-semantic-success);
+  --media-warning: var(--ks-semantic-warning);
+  --media-info: var(--ks-semantic-active);
+  --media-danger: var(--ks-semantic-danger);
+  --media-special: var(--ks-brand-violet);
+  --media-rating: var(--ks-semantic-rating);
   color: var(--text-normal);
   background: var(--background-primary);
   color-scheme: light;
@@ -1216,7 +1403,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   .media-home-backlog-chip,
   .media-home-poster-visual
 ).is-book {
-  --media-type-color: #d9a33e;
+  --media-type-color: var(--ks-cat-book);
 }
 
 .media-library-home :is(
@@ -1227,7 +1414,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   .media-home-backlog-chip,
   .media-home-poster-visual
 ).is-tv {
-  --media-type-color: #9b7cf3;
+  --media-type-color: var(--ks-cat-tv);
 }
 
 .media-library-home :is(
@@ -1238,7 +1425,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   .media-home-backlog-chip,
   .media-home-poster-visual
 ).is-movie {
-  --media-type-color: #e45b5b;
+  --media-type-color: var(--ks-cat-movie);
 }
 
 .media-library-home :is(
@@ -1249,7 +1436,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   .media-home-backlog-chip,
   .media-home-poster-visual
 ).is-anime {
-  --media-type-color: #34a9d6;
+  --media-type-color: var(--ks-cat-anime);
 }
 
 .media-library-home :is(
@@ -1260,11 +1447,11 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   .media-home-backlog-chip,
   .media-home-poster-visual
 ).is-game {
-  --media-type-color: #50c985;
+  --media-type-color: var(--ks-cat-game);
 }
 
 .media-library-home .media-home-category.is-memory-palace {
-  --media-type-color: #000000;
+  --media-type-color: var(--ks-cat-memory-palace);
 }
 
 .media-library-home .markdown-preview-sizer,
@@ -1511,7 +1698,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   left: 0;
   width: 5px;
   border-radius: 999px;
-  background: linear-gradient(180deg, var(--interactive-accent), #ff8d78);
+  background: var(--ks-grad-review-bar);
   content: "";
 }
 
@@ -1734,7 +1921,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   height: var(--media-review-bar-height);
   min-height: 3px;
   border-radius: 5px 5px 2px 2px;
-  background: color-mix(in srgb, var(--text-faint) 45%, transparent);
+  background: var(--ks-chart-bar-empty);
   transition: height 160ms ease, background-color 160ms ease;
 }
 
@@ -1747,7 +1934,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 }
 
 .media-review-month.has-records .media-review-month-bar {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--interactive-accent) 70%, #ff9a77), var(--interactive-accent));
+  background: var(--ks-grad-chart-bar);
 }
 
 .media-review-month:hover,
@@ -1756,8 +1943,8 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 }
 
 .media-review-month.is-active .media-review-month-bar {
-  background: #ff9677;
-  box-shadow: 0 0 0 3px color-mix(in srgb, #ff9677 15%, transparent);
+  background: var(--ks-grad-chart-active);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ks-brand-coral) 20%, transparent);
 }
 
 .media-review-unknown-month {
@@ -1795,7 +1982,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   height: 8px;
   overflow: hidden;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--text-faint) 12%, transparent);
+  background: var(--ks-chart-track);
 }
 
 .media-review-type-fill {
@@ -1806,13 +1993,15 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   background: var(--interactive-accent);
 }
 
-.media-review-type-row.is-book .media-review-type-fill { background: #f4c56a; }
-.media-review-type-row.is-tv .media-review-type-fill { background: #7aa8ff; }
-.media-review-type-row.is-movie .media-review-type-fill { background: #ff7f87; }
-.media-review-type-row.is-anime .media-review-type-fill { background: #62d4eb; }
-.media-review-type-row.is-game .media-review-type-fill { background: #63d49a; }
-.media-review-type-row.is-variety .media-review-type-fill { background: #e56bb3; }
-.media-review-type-row.is-documentary .media-review-type-fill { background: #6f8fe8; }
+.media-review-type-row.is-book .media-review-type-fill { background: var(--ks-chart-book); }
+.media-review-type-row.is-tv .media-review-type-fill { background: var(--ks-chart-tv); }
+.media-review-type-row.is-movie .media-review-type-fill { background: var(--ks-chart-movie); }
+.media-review-type-row.is-anime .media-review-type-fill { background: var(--ks-chart-anime); }
+.media-review-type-row.is-game .media-review-type-fill { background: var(--ks-chart-game); }
+.media-review-type-row.is-music .media-review-type-fill { background: var(--ks-chart-music); }
+.media-review-type-row.is-variety .media-review-type-fill { background: var(--ks-chart-variety); }
+.media-review-type-row.is-documentary .media-review-type-fill { background: var(--ks-chart-documentary); }
+.media-review-type-row.is-short_drama .media-review-type-fill { background: var(--ks-chart-short-drama); }
 
 .media-review-investment {
   display: grid;
@@ -1845,10 +2034,23 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   content: "";
 }
 
-.media-review-investment-card.is-movie::before { background: #ff7f87; }
-.media-review-investment-card.is-episode::before { background: #62d4eb; }
-.media-review-investment-card.is-book::before { background: #f4c56a; }
-.media-review-investment-card.is-game::before { background: #63d49a; }
+.media-review-investment-card.is-movie {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ks-chart-movie) 6%, var(--media-card-bg)), var(--media-card-bg));
+}
+.media-review-investment-card.is-episode {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ks-chart-tv) 6%, var(--media-card-bg)), var(--media-card-bg));
+}
+.media-review-investment-card.is-book {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ks-chart-book) 7%, var(--media-card-bg)), var(--media-card-bg));
+}
+.media-review-investment-card.is-game {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--ks-chart-game) 6%, var(--media-card-bg)), var(--media-card-bg));
+}
+
+.media-review-investment-card.is-movie::before { background: var(--ks-chart-movie); }
+.media-review-investment-card.is-episode::before { background: linear-gradient(180deg, var(--ks-chart-tv), var(--ks-chart-anime)); }
+.media-review-investment-card.is-book::before { background: var(--ks-chart-book); }
+.media-review-investment-card.is-game::before { background: var(--ks-chart-game); }
 
 .media-review-investment-label {
   color: var(--text-muted);
@@ -2005,7 +2207,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   inset: 0 auto 0 0;
   width: var(--media-review-progress);
   border-radius: inherit;
-  background: #63d49a;
+  background: var(--ks-grad-progress-ongoing);
 }
 
 .media-review-records {
@@ -2369,7 +2571,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 ).is-variety,
 .media-type-picker-card.is-variety,
 .media-type-manager-row.is-variety {
-  --media-type-color: #e56bb3;
+  --media-type-color: var(--ks-cat-variety);
 }
 
 .media-library-home :is(
@@ -2382,32 +2584,32 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 ).is-documentary,
 .media-type-picker-card.is-documentary,
 .media-type-manager-row.is-documentary {
-  --media-type-color: #6f8fe8;
+  --media-type-color: var(--ks-cat-documentary);
 }
 
 .media-type-picker-card.is-book,
 .media-type-manager-row.is-book {
-  --media-type-color: #d9a33e;
+  --media-type-color: var(--ks-cat-book);
 }
 
 .media-type-picker-card.is-tv,
 .media-type-manager-row.is-tv {
-  --media-type-color: #9b7cf3;
+  --media-type-color: var(--ks-cat-tv);
 }
 
 .media-type-picker-card.is-movie,
 .media-type-manager-row.is-movie {
-  --media-type-color: #e45b5b;
+  --media-type-color: var(--ks-cat-movie);
 }
 
 .media-type-picker-card.is-anime,
 .media-type-manager-row.is-anime {
-  --media-type-color: #34a9d6;
+  --media-type-color: var(--ks-cat-anime);
 }
 
 .media-type-picker-card.is-game,
 .media-type-manager-row.is-game {
-  --media-type-color: #50c985;
+  --media-type-color: var(--ks-cat-game);
 }
 
 .modal.media-type-picker-modal,
@@ -8137,52 +8339,66 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 .media-category-card.is-book,
 .media-library-note:has(.media-work-hero.is-book),
 .media-collection-member-chips .is-type.is-book {
-  --media-type-color: #d9a33e;
+  --media-type-color: var(--ks-cat-book);
 }
 
 .media-category-page.is-tv,
 .media-category-card.is-tv,
 .media-library-note:has(.media-work-hero.is-tv),
 .media-collection-member-chips .is-type.is-tv {
-  --media-type-color: #9b7cf3;
+  --media-type-color: var(--ks-cat-tv);
 }
 
 .media-category-page.is-movie,
 .media-category-card.is-movie,
 .media-library-note:has(.media-work-hero.is-movie),
 .media-collection-member-chips .is-type.is-movie {
-  --media-type-color: #e45b5b;
+  --media-type-color: var(--ks-cat-movie);
 }
 
 .media-category-page.is-anime,
 .media-category-card.is-anime,
 .media-library-note:has(.media-work-hero.is-anime),
 .media-collection-member-chips .is-type.is-anime {
-  --media-type-color: #34a9d6;
+  --media-type-color: var(--ks-cat-anime);
 }
 
 .media-category-page.is-game,
 .media-category-card.is-game,
 .media-library-note:has(.media-work-hero.is-game),
 .media-collection-member-chips .is-type.is-game {
-  --media-type-color: #50c985;
+  --media-type-color: var(--ks-cat-game);
 }
 
 .media-category-page.is-variety,
 .media-category-card.is-variety,
 .media-library-note:has(.media-work-hero.is-variety),
 .media-collection-member-chips .is-type.is-variety {
-  --media-type-color: #e56bb3;
+  --media-type-color: var(--ks-cat-variety);
 }
 
 .media-category-page.is-documentary,
 .media-category-card.is-documentary,
 .media-library-note:has(.media-work-hero.is-documentary),
 .media-collection-member-chips .is-type.is-documentary {
-  --media-type-color: #6f8fe8;
+  --media-type-color: var(--ks-cat-documentary);
 }
 
-/* Category pages keep purple actions and use type color only for recognition. */
+.media-category-page.is-music,
+.media-category-card.is-music,
+.media-library-note:has(.media-work-hero.is-music),
+.media-collection-member-chips .is-type.is-music {
+  --media-type-color: var(--ks-cat-music);
+}
+
+.media-category-page.is-short_drama,
+.media-category-card.is-short_drama,
+.media-library-note:has(.media-work-hero.is-short_drama),
+.media-collection-member-chips .is-type.is-short_drama {
+  --media-type-color: var(--ks-cat-short-drama);
+}
+
+/* Category pages use Klein brand actions and category color for recognition. */
 .media-category-page .media-category-title-row h1::before,
 .media-category-page .media-category-filters button.is-active::after,
 .media-category-page .media-category-progress-fill {
@@ -8191,7 +8407,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 
 .media-category-page .media-category-filters button.is-active,
 .media-category-page .media-category-status.is-进行中 {
-  color: color-mix(in srgb, var(--media-type-color, var(--text-accent)) 78%, var(--media-type-text-mix, white));
+  color: color-mix(in srgb, var(--media-type-color, var(--text-accent)) 80%, var(--media-type-text-mix, white));
 }
 
 .media-category-page .media-category-status.is-进行中 .media-category-status-dot {
@@ -8199,9 +8415,10 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 }
 
 .media-category-page .media-category-cover-state {
-  border: 1px solid color-mix(in srgb, var(--media-type-color, var(--interactive-accent)) 58%, transparent);
-  background: color-mix(in srgb, var(--media-type-color, var(--interactive-accent)) 84%, #0d0f12);
-  color: #0d0f12;
+  border: 1px solid color-mix(in srgb, var(--media-type-color, var(--interactive-accent)) 62%, transparent);
+  background: rgb(16 20 36 / 84%);
+  color: #f5f5f7;
+  box-shadow: 0 2px 8px rgb(5 8 18 / 32%);
 }
 
 .media-category-page .media-category-card:hover .media-category-cover {
@@ -8240,13 +8457,13 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
   border-color: color-mix(in srgb, var(--media-type-color, var(--interactive-accent)) 28%, var(--media-card-border));
 }
 
-/* Collections use purple for themes and amber for ordered series. */
+/* Collections use Violet for themes and Champagne Gold for ordered series. */
 .media-collection-layout.is-collection {
-  --media-collection-accent: #9b7cf3;
+  --media-collection-accent: var(--ks-semantic-collection);
 }
 
 .media-collection-layout.is-series {
-  --media-collection-accent: #d9a33e;
+  --media-collection-accent: var(--ks-semantic-series);
 }
 
 .media-collection-layout .media-collection-kind {
@@ -8292,23 +8509,23 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 
 /* Collection index keeps the two relationship kinds visually distinct. */
 .media-collection-index-kind.is-collection {
-  border: 1px solid color-mix(in srgb, #9b7cf3 38%, transparent);
-  background: color-mix(in srgb, #9b7cf3 12%, transparent);
-  color: color-mix(in srgb, #9b7cf3 78%, var(--media-type-text-mix, white));
+  border: 1px solid color-mix(in srgb, var(--ks-semantic-collection) 38%, transparent);
+  background: color-mix(in srgb, var(--ks-semantic-collection) 12%, transparent);
+  color: color-mix(in srgb, var(--ks-semantic-collection) 80%, var(--media-type-text-mix, white));
 }
 
 .media-collection-index-kind.is-series {
-  border: 1px solid color-mix(in srgb, #d9a33e 38%, transparent);
-  background: color-mix(in srgb, #d9a33e 12%, transparent);
-  color: color-mix(in srgb, #d9a33e 78%, var(--media-type-text-mix, white));
+  border: 1px solid color-mix(in srgb, var(--ks-semantic-series) 38%, transparent);
+  background: color-mix(in srgb, var(--ks-semantic-series) 12%, transparent);
+  color: color-mix(in srgb, var(--ks-semantic-series) 80%, var(--media-type-text-mix, white));
 }
 
 .media-collection-index .media-collection-index-section-heading::before {
-  background: #9b7cf3;
+  background: var(--ks-semantic-collection);
 }
 
 .media-collection-index .media-collection-index-nav-item.is-selected {
-  box-shadow: inset 3px 0 0 #9b7cf3 !important;
+  box-shadow: inset 3px 0 0 var(--ks-semantic-collection) !important;
 }
 
 /* The guide is kept editorial and compact rather than turned into another dashboard. */
@@ -8332,7 +8549,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 }
 
 .media-library-guide h1::before {
-  background: #9b7cf3;
+  background: var(--ks-brand-klein-accessible);
 }
 
 .media-library-guide h2 {
@@ -8343,7 +8560,7 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 }
 
 .media-library-guide h2::before {
-  background: #d9a33e;
+  background: var(--ks-brand-violet);
 }
 
 .media-library-guide :is(a.internal-link, a.external-link) {
@@ -8352,12 +8569,12 @@ body.theme-light:not([data-media-library-theme]) :is(.media-library-home, .media
 
 /* QuickAdd: compact media-type launcher. Scoped to the root "新增作品" chooser. */
 body:is([data-media-library-theme="dark"], .theme-dark:not([data-media-library-theme])) .prompt:has(input.prompt-input[placeholder="新增作品"]) {
-  --media-quickadd-surface: #171c22;
-  --media-quickadd-row: #1a2027;
-  --media-quickadd-row-hover: #222932;
-  --media-quickadd-border: #303946;
-  --media-quickadd-text: #e2e6eb;
-  --media-quickadd-muted: #929ba7;
+  --media-quickadd-surface: var(--ks-surface-modal, #1d2131);
+  --media-quickadd-row: var(--ks-surface-elevated, #222637);
+  --media-quickadd-row-hover: var(--ks-state-hover, #2c3148);
+  --media-quickadd-border: var(--ks-border-subtle, #333951);
+  --media-quickadd-text: var(--ks-text-primary, #f5f5f7);
+  --media-quickadd-muted: var(--ks-text-secondary, #a4a8b8);
   width: min(600px, calc(100vw - 32px));
   min-width: 0;
   max-width: 600px;
@@ -8368,7 +8585,7 @@ body:is([data-media-library-theme="dark"], .theme-dark:not([data-media-library-t
   border: 1px solid var(--media-quickadd-border);
   border-radius: 12px;
   background: var(--media-quickadd-surface);
-  box-shadow: 0 24px 70px rgb(0 0 0 / 42%);
+  box-shadow: var(--ks-shadow-modal, 0 24px 64px rgb(3 5 12 / 58%));
   color: var(--media-quickadd-text);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -8379,7 +8596,7 @@ body:is([data-media-library-theme="dark"], .theme-dark:not([data-media-library-t
   min-height: 104px;
   padding: 22px 56px 22px 32px;
   border-bottom: 1px solid var(--media-quickadd-border) !important;
-  background: #181d24;
+  background: var(--ks-surface-subtle, #1b1e2d);
 }
 
 body:is([data-media-library-theme="dark"], .theme-dark:not([data-media-library-theme])) .prompt:has(input.prompt-input[placeholder="新增作品"]) .prompt-input-container::before {
@@ -8389,7 +8606,7 @@ body:is([data-media-library-theme="dark"], .theme-dark:not([data-media-library-t
   left: 22px;
   width: 3px;
   border-radius: 999px;
-  background: #9b7cf3;
+  background: var(--ks-grad-review-bar, #91abff);
   content: "";
 }
 
@@ -9209,18 +9426,18 @@ body[data-media-library-theme] :is(
   color: var(--text-normal);
 }
 
-/* Additional media types keep the shared purple actions. */
+/* Additional media types use centralized Klein Spectrum category tokens. */
 :is(.media-type-picker-card, .media-type-manager-row, .media-home-category,
     .media-home-type, .media-home-active-type, .media-home-active-item,
-    .media-home-backlog-chip, .media-category-page, .media-category-card).is-music,
+    .media-home-backlog-chip, .media-home-poster-visual, .media-category-page, .media-category-card).is-music,
 .media-library-note:has(.media-work-hero.is-music) {
-  --media-type-color: #41bdb5;
+  --media-type-color: var(--ks-cat-music);
 }
 :is(.media-type-picker-card, .media-type-manager-row, .media-home-category,
     .media-home-type, .media-home-active-type, .media-home-active-item,
-    .media-home-backlog-chip, .media-category-page, .media-category-card).is-short_drama,
+    .media-home-backlog-chip, .media-home-poster-visual, .media-category-page, .media-category-card).is-short_drama,
 .media-library-note:has(.media-work-hero.is-short_drama) {
-  --media-type-color: #e5915a;
+  --media-type-color: var(--ks-cat-short-drama);
 }
 .media-collection-title-row {
   display: flex;
@@ -9881,4 +10098,541 @@ body[data-media-library-theme] :is(
   -webkit-line-clamp: 2;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Experimental UI Theme: Klein Spectrum — Visual Depth & Surface Refinement
+   Scoped strictly to media-library views and dialogs. No layout overrides.
+   ========================================================================== */
+
+/* --- Navigation: Apple-clean segmented pills with Klein-Violet active whisper --- */
+.media-library-nav-shell {
+  border-bottom-color: color-mix(in srgb, var(--ks-border-subtle) 88%, var(--ks-brand-klein-accessible) 12%);
+}
+
+.media-library-nav-shell .media-library-nav-link {
+  border: 1px solid transparent;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.media-library-nav-shell .media-library-nav-link[aria-current] {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-accessible) 24%, transparent);
+  background: var(--ks-grad-nav-active);
+  color: var(--ks-text-accent) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+.media-library-nav-shell .media-library-nav-add {
+  border: 1px solid color-mix(in srgb, var(--ks-brand-klein-soft) 36%, transparent);
+  background-color: var(--ks-brand-klein) !important;
+  background-image: var(--ks-grad-brand-cta) !important;
+  color: var(--ks-text-on-brand) !important;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ks-brand-klein) 26%, transparent), inset 0 1px 0 rgb(255 255 255 / 18%);
+  transition: background 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.media-library-nav-shell .media-library-nav-add:hover {
+  background-color: var(--ks-brand-klein-deep) !important;
+  background-image: var(--ks-grad-brand-cta-hover) !important;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ks-brand-klein) 34%, transparent), inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+
+.media-library-nav-shell .media-library-nav-add:active {
+  transform: scale(0.985);
+}
+
+/* --- Homepage: Signature Klein-Violet-Cyan atmosphere & layered depth --- */
+.media-library-home .media-home-header {
+  position: relative;
+  margin-bottom: 16px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--ks-brand-klein-accessible) 18%, var(--ks-border-subtle));
+  border-radius: 18px;
+  background-color: var(--ks-surface-elevated);
+  background-image: var(--ks-grad-hero-ambient);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-home .media-home-identity h1 {
+  background: linear-gradient(120deg, var(--ks-text-primary) 42%, var(--ks-text-accent) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.media-library-home .media-home-main-action {
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.media-library-home .media-home-main-action.is-search {
+  border-color: var(--ks-border-subtle);
+  background: color-mix(in srgb, var(--ks-surface-elevated) 84%, var(--ks-surface-tinted)) !important;
+  color: var(--ks-text-secondary) !important;
+  box-shadow: 0 1px 2px rgb(15 28 66 / 5%);
+}
+
+.media-library-home .media-home-main-action.is-search:hover {
+  border-color: var(--ks-border-accent);
+  background: var(--ks-surface-elevated) !important;
+  color: var(--ks-text-primary) !important;
+}
+
+.media-library-home .media-home-main-action.is-add {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-soft) 36%, transparent);
+  background-color: var(--ks-brand-klein) !important;
+  background-image: var(--ks-grad-brand-cta) !important;
+  color: var(--ks-text-on-brand) !important;
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--ks-brand-klein) 28%, transparent), inset 0 1px 0 rgb(255 255 255 / 20%);
+}
+
+.media-library-home .media-home-main-action.is-add:hover {
+  background-color: var(--ks-brand-klein-deep) !important;
+  background-image: var(--ks-grad-brand-cta-hover) !important;
+  box-shadow: 0 5px 16px color-mix(in srgb, var(--ks-brand-klein) 36%, transparent), inset 0 1px 0 rgb(255 255 255 / 24%);
+}
+
+.media-library-home .media-home-main-action:active {
+  transform: scale(0.985);
+}
+
+/* Continue Experiencing: layered container, category-tinted lead item, luminous progress */
+.media-library-home .media-home-active-list {
+  border-color: var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-home .media-home-active-item.is-lead {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 9%, var(--ks-surface-elevated)) 0%,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-violet)) 3%, var(--ks-surface-elevated)) 100%
+  );
+  border-radius: 13px;
+}
+
+.media-library-home .media-home-active-cover {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-border-subtle)) 32%, var(--ks-border-subtle));
+  box-shadow: var(--ks-shadow-poster);
+}
+
+.media-library-home .media-home-progress-track {
+  background: var(--ks-chart-track);
+}
+
+.media-library-home .media-home-progress-fill {
+  background: linear-gradient(
+    90deg,
+    var(--media-type-color, var(--ks-brand-klein-accessible)) 0%,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 70%, var(--ks-brand-cyan)) 100%
+  );
+}
+
+.media-library-home .media-home-progress-button {
+  border-color: var(--ks-border-subtle);
+  background: color-mix(in srgb, var(--ks-surface-elevated) 70%, var(--ks-surface-tinted));
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease, transform 100ms ease;
+}
+
+.media-library-home .media-home-progress-button:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 46%, var(--ks-border-subtle));
+  background: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 10%, var(--ks-surface-elevated));
+}
+
+.media-library-home .media-home-progress-action.is-complete {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-accessible) 42%, transparent);
+  background: var(--ks-grad-brand-cta) !important;
+  color: var(--ks-text-on-brand) !important;
+}
+
+/* Category Shortcuts: delicate category-tinted surfaces with balanced pigment accents */
+.media-library-home .media-home-category {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-border-subtle)) 22%, var(--ks-border-subtle));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 7%, var(--ks-surface-elevated)) 0%,
+    var(--ks-surface-elevated) 100%
+  );
+  box-shadow: 0 1px 2px rgb(15 28 66 / 4%);
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.media-library-home .media-home-category::before {
+  width: 3px;
+}
+
+.media-library-home .media-home-category:hover {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 48%, var(--ks-border-subtle));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 14%, var(--ks-surface-elevated)) 0%,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 5%, var(--ks-surface-elevated)) 100%
+  );
+  box-shadow: var(--ks-shadow-card);
+  color: var(--ks-text-primary) !important;
+}
+
+/* Homepage Stats: subtle spectrum top accent across the 4 counters */
+.media-library-home .media-home-stat {
+  position: relative;
+  overflow: hidden;
+  border-color: var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-home .media-home-stat::before {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--ks-brand-klein-accessible);
+  content: "";
+  opacity: 0.72;
+}
+
+.media-library-home .media-home-stat:nth-child(2)::before { background: var(--ks-brand-violet); }
+.media-library-home .media-home-stat:nth-child(3)::before { background: var(--ks-semantic-success); }
+.media-library-home .media-home-stat:nth-child(4)::before { background: var(--ks-brand-gold); }
+
+/* Homepage Posters & Backlog: artwork-first framing with gentle hover depth */
+.media-library-home .media-home-poster-visual,
+.media-library-home .media-home-backlog-cover {
+  border-color: color-mix(in srgb, var(--ks-border-subtle) 86%, transparent);
+  box-shadow: var(--ks-shadow-poster);
+  transition: border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+
+.media-library-home .media-home-poster:hover .media-home-poster-visual,
+.media-library-home .media-home-backlog-card:hover .media-home-backlog-cover {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 52%, var(--ks-border-subtle));
+  box-shadow: var(--ks-shadow-card-hover);
+}
+
+.media-library-home .media-home-rating {
+  color: var(--ks-semantic-rating);
+}
+
+.media-library-home .media-home-status.is-已完成 { color: var(--ks-semantic-success); }
+.media-library-home .media-home-status.is-进行中 { color: var(--ks-semantic-active); }
+.media-library-home .media-home-status.is-暂停 { color: var(--ks-semantic-warning); }
+.media-library-home .media-home-status.is-弃置 { color: var(--ks-semantic-danger); }
+
+.media-library-home .media-home-backlog-action,
+.media-library-home .media-home-backlog-start {
+  border-color: var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.media-library-home .media-home-backlog-action:hover:not(:disabled),
+.media-library-home .media-home-backlog-start:hover:not(:disabled) {
+  border-color: var(--ks-border-accent);
+  background: color-mix(in srgb, var(--ks-brand-klein-accessible) 10%, var(--ks-surface-elevated));
+  color: var(--ks-text-accent) !important;
+}
+
+/* --- Category Pages: Atmospheric category identity while preserving layout --- */
+.media-category-page .media-category-header {
+  margin-bottom: 14px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 22%, var(--ks-border-subtle));
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 60% 110% at 6% 0%, color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 13%, transparent) 0%, transparent 68%),
+    var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-category-page .media-category-add {
+  border: 1px solid color-mix(in srgb, var(--ks-brand-klein-soft) 34%, transparent);
+  background-color: var(--ks-brand-klein) !important;
+  background-image: var(--ks-grad-brand-cta) !important;
+  color: var(--ks-text-on-brand) !important;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ks-brand-klein) 24%, transparent), inset 0 1px 0 rgb(255 255 255 / 18%);
+}
+
+.media-category-page .media-category-add:hover {
+  background-color: var(--ks-brand-klein-deep) !important;
+  background-image: var(--ks-grad-brand-cta-hover) !important;
+}
+
+.media-category-page .media-category-cover {
+  box-shadow: var(--ks-shadow-poster);
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.media-category-page .media-category-card:hover .media-category-cover {
+  box-shadow: var(--ks-shadow-card-hover);
+}
+
+.media-category-page .media-category-status.is-已完成 { color: var(--ks-semantic-success); }
+.media-category-page .media-category-status.is-已完成 .media-category-status-dot { background: var(--ks-semantic-success); }
+.media-category-page .media-category-status.is-暂停 { color: var(--ks-semantic-warning); }
+.media-category-page .media-category-status.is-暂停 .media-category-status-dot { background: var(--ks-semantic-warning); }
+.media-category-page .media-category-status.is-弃置 { color: var(--ks-semantic-danger); }
+.media-category-page .media-category-status.is-弃置 .media-category-status-dot { background: var(--ks-semantic-danger); }
+
+/* --- Search: Crisp Klein focus, layered cards, harmonious category badges --- */
+.media-search-app .media-search-box {
+  border-color: var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.media-search-app .media-search-box:focus-within {
+  border-color: var(--ks-brand-klein-accessible);
+  box-shadow: 0 0 0 3px var(--ks-focus-ring), var(--ks-shadow-card);
+}
+
+.media-search-app .media-search-type-filters button {
+  border-color: var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.media-search-app .media-search-type-filters button.is-active {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-accessible) 44%, var(--ks-border-subtle));
+  background: var(--ks-grad-nav-active);
+  color: var(--ks-text-accent);
+}
+
+.media-search-app .media-search-card {
+  position: relative;
+  border-color: color-mix(in srgb, var(--media-search-accent, var(--ks-border-subtle)) 16%, var(--ks-border-subtle));
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.media-search-app .media-search-card:hover {
+  border-color: color-mix(in srgb, var(--media-search-accent, var(--ks-brand-klein-accessible)) 46%, var(--ks-border-subtle));
+  box-shadow: var(--ks-shadow-card-hover);
+}
+
+.media-search-app .media-search-cover {
+  box-shadow: var(--ks-shadow-poster);
+}
+
+.media-search-app .media-search-card-favorite,
+.media-search-app .media-search-card-favorite svg {
+  color: var(--ks-brand-coral);
+}
+
+.media-search-app .media-search-badge:not(.is-type):not(.is-status):not(.is-rating),
+.media-search-app .media-search-badge.is-status.is-待体验 {
+  background: color-mix(in srgb, var(--ks-surface-tinted) 66%, var(--ks-surface-elevated));
+  color: color-mix(in srgb, var(--ks-text-secondary) 78%, var(--ks-text-primary));
+}
+
+/* --- Media Detail Pages: Apple TV+ editorial hero, elevated controls, clean gallery --- */
+.media-library-note .media-work-hero {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 24%, var(--ks-border-subtle));
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse 52% 76% at 8% 10%, color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 11%, transparent) 0%, transparent 66%),
+    var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-note .media-work-poster {
+  box-shadow: var(--ks-shadow-poster);
+}
+
+/* Prevent Obsidian light-theme callout mix-blend-mode:darken from blacking out dark library mode. */
+.media-library-note .callout[data-callout^="media-"] {
+  --callout-blend-mode: normal;
+  mix-blend-mode: normal;
+}
+
+.media-library-note .callout[data-callout="media-control"],
+.media-library-note .callout[data-callout="media-relations"] {
+  border-color: var(--ks-border-subtle);
+  border-radius: 16px;
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-note .callout[data-callout="media-control"] {
+  margin-top: 12px;
+}
+
+.media-library-note:has(.media-work-hero) .media-progress-fill {
+  background: linear-gradient(
+    90deg,
+    var(--media-type-color, var(--ks-brand-klein-accessible)) 0%,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 74%, var(--ks-brand-cyan)) 100%
+  );
+}
+
+.media-library-note .media-progress-complete {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-soft) 36%, transparent);
+  background-color: var(--ks-brand-klein);
+  background-image: var(--ks-grad-brand-cta);
+  color: var(--ks-text-on-brand);
+}
+
+.media-library-note .media-progress-complete:hover:not(:disabled) {
+  background-color: var(--ks-brand-klein-deep);
+  background-image: var(--ks-grad-brand-cta-hover);
+}
+
+.media-library-note .media-progress-complete:disabled {
+  border-color: var(--ks-border-subtle);
+  background-color: var(--ks-surface-tinted);
+  background-image: none;
+  color: var(--ks-text-secondary);
+  opacity: 0.85;
+}
+
+.media-library-note .media-gallery-card.is-add {
+  border-color: color-mix(in srgb, var(--ks-brand-klein-accessible) 28%, var(--ks-border-subtle));
+  background: color-mix(in srgb, var(--ks-brand-klein-accessible) 4%, var(--ks-surface-elevated));
+}
+
+.media-library-note .media-gallery-card.is-add:hover,
+.media-library-note .media-gallery-card.is-add:focus-visible {
+  border-color: var(--ks-brand-klein-accessible);
+  background: color-mix(in srgb, var(--ks-brand-klein-accessible) 9%, var(--ks-surface-elevated));
+  outline: 2px solid var(--ks-focus-ring);
+  outline-offset: 2px;
+}
+
+.media-library-note .media-gallery-group-toggle:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--ks-brand-klein-accessible);
+  outline-offset: 2px;
+}
+
+/* --- Annual Review & Charts: Expressive, readable Klein Spectrum data visualization --- */
+.media-review-app .media-review-panel {
+  background: var(--ks-surface-elevated);
+}
+
+.media-review-app .media-review-panel,
+.media-review-app .media-review-investment-card,
+.media-review-app .media-review-highlight,
+.media-review-app .media-review-ongoing-card,
+.media-review-app .media-review-record {
+  border-color: var(--ks-border-subtle);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-review-app .media-review-header {
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--ks-brand-klein-accessible) 18%, var(--ks-border-subtle));
+  border-radius: 16px;
+  background-color: var(--ks-surface-elevated);
+  background-image: var(--ks-grad-hero-ambient);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-review-app .media-review-month-bar {
+  border-radius: 6px 6px 2px 2px;
+}
+
+.media-review-app .media-review-type-fill {
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 22%);
+}
+
+/* --- Collections & Series --- */
+.media-collection-layout .media-collection-hero,
+.media-collection-layout .media-collection-member,
+.media-collection-index .media-collection-index-panel,
+.media-collection-index .media-collection-index-relation {
+  border-color: var(--ks-border-subtle);
+  box-shadow: var(--ks-shadow-card);
+}
+
+/* --- Settings & Data Health --- */
+.media-library-settings .media-library-setting-group,
+.media-health-app .media-health-card,
+.media-health-app .media-health-summary-card {
+  border: 1px solid var(--ks-border-subtle);
+  background: var(--ks-surface-elevated);
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-library-settings .media-library-setting-group h2 {
+  color: var(--ks-text-primary);
+}
+
+.media-library-settings select,
+.media-library-settings button {
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--ks-border-subtle);
+  border-radius: 10px;
+  background-color: var(--ks-surface-subtle) !important;
+  color: var(--ks-text-primary) !important;
+  font-size: var(--font-ui-small);
+  font-weight: 560;
+  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
+}
+
+.media-library-settings select {
+  min-width: 148px;
+  padding-inline-end: 30px;
+}
+
+.media-library-settings :is(select, button):hover {
+  border-color: var(--ks-border-accent);
+  background-color: var(--ks-surface-tinted) !important;
+}
+
+.media-library-settings .media-library-nav-link {
+  border: 1px solid var(--ks-border-subtle);
+  background: var(--ks-surface-subtle);
+  color: var(--ks-text-accent) !important;
+}
+
+.media-library-settings .media-library-nav-link:hover {
+  border-color: var(--ks-border-accent);
+  background: var(--ks-surface-tinted);
+}
+
+.media-library-settings :is(button, select):focus-visible {
+  outline: 2px solid var(--ks-brand-klein-accessible);
+  outline-offset: 2px;
+}
+
+/* Keep dark-mode hover preview popovers aligned when Obsidian itself is in light mode. */
+body[data-media-library-theme="dark"] .popover.hover-popover:not(.hover-editor):has(.media-library-home, .media-library-page, .media-library-note) {
+  border-color: #333951;
+  background: #151722;
+  color-scheme: dark;
+}
+
+/* --- Dialogs & Menus: Expressive category tiles & unified Klein Spectrum modals --- */
+.modal.media-type-picker-modal,
+.modal.media-type-manager-modal,
+.modal.media-metadata-editor-modal,
+.modal.media-reflection-editor-modal,
+.modal.media-delete-modal {
+  border: 1px solid var(--ks-border-subtle);
+  box-shadow: var(--ks-shadow-modal);
+}
+
+.media-type-picker-card {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-border-subtle)) 24%, var(--ks-border-subtle));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 9%, var(--ks-surface-elevated)) 0%,
+    var(--ks-surface-elevated) 100%
+  );
+  transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
+}
+
+.media-type-picker-card:hover {
+  border-color: color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 56%, var(--ks-border-subtle));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 16%, var(--ks-surface-elevated)) 0%,
+    color-mix(in srgb, var(--media-type-color, var(--ks-brand-klein-accessible)) 6%, var(--ks-surface-elevated)) 100%
+  );
+  box-shadow: var(--ks-shadow-card);
+}
+
+.media-type-picker-card:active {
+  transform: scale(0.985);
 }
