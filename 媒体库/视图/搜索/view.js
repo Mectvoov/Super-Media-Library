@@ -103,6 +103,10 @@ state.query = normalize(state.query);
 state.favorite = state.favorite === true;
 const persistState = () => queryController.saveState(stateKey, state);
 
+await dv.view("媒体库/视图/导航栏", { section: "library" });
+await dv.view("媒体库/视图/作品卡片");
+const artwork = window.__mediaLibraryCardArtwork;
+
 const root = dv.container.createDiv({ cls: "media-search-app" });
 const header = root.createDiv({ cls: "media-search-header" });
 const headerCopy = header.createDiv({ cls: "media-search-header-copy" });
@@ -141,13 +145,13 @@ queryHelp.createEl("code", { text: "最终幻想 电影" });
 
 const typeFilters = searchPanel.createDiv({
   cls: "media-search-type-filters",
-  attr: { role: "tablist", "aria-label": "按媒体类型筛选" }
+  attr: { role: "group", "aria-label": "按媒体类型筛选" }
 });
 const typeButtons = new Map();
 for (const [key, label] of [["all", "全部"], ...browsableTypeDefinitions.map(type => [type.id, type.label])]) {
   const button = typeFilters.createEl("button", {
     cls: key === state.type ? "is-active" : "",
-    attr: { type: "button", role: "tab", "aria-selected": key === state.type ? "true" : "false" }
+    attr: { type: "button", "aria-pressed": key === state.type ? "true" : "false" }
   });
   button.createSpan({ text: label });
   const count = button.createSpan({ cls: "media-search-type-count" });
@@ -311,16 +315,10 @@ const renderCard = entry => {
     attr: { href: page.file.path, "data-href": page.file.path, "aria-label": `打开 ${title}` }
   });
   const visual = card.createDiv({ cls: "media-search-cover" });
-  const cover = coverUrl(page);
-  if (cover) {
-    const image = visual.createEl("img", { attr: { src: cover, alt: `${title}封面`, loading: "lazy" } });
-    image.addEventListener("error", () => {
-      image.remove();
-      visual.createSpan({ cls: "media-search-cover-fallback", text: typeMeta[page.media_type]?.label || "作品" });
-    });
-  } else {
-    visual.createSpan({ cls: "media-search-cover-fallback", text: typeMeta[page.media_type]?.label || "作品" });
-  }
+  artwork.mount(visual, {
+    url: coverUrl(page), alt: `${title}封面`,
+    label: typeMeta[page.media_type]?.label, fallbackClass: "media-search-cover-fallback"
+  });
 
   const body = card.createDiv({ cls: "media-search-card-body" });
   const titleRow = body.createDiv({ cls: "media-search-card-title-row" });
@@ -363,7 +361,7 @@ const render = () => {
     refs.count.setText(String(count));
     const selected = state.type === key;
     refs.button.toggleClass("is-active", selected);
-    refs.button.setAttr("aria-selected", selected ? "true" : "false");
+    refs.button.setAttr("aria-pressed", selected ? "true" : "false");
   }
 
   clearSearch.hidden = !searchInput.value;
@@ -388,7 +386,9 @@ const render = () => {
 };
 
 searchInput.addEventListener("input", () => {
-  state.query = normalize(searchInput.value);
+  const query = normalize(searchInput.value);
+  if (query === state.query) return;
+  state.query = query;
   render();
 });
 searchInput.addEventListener("keydown", event => {

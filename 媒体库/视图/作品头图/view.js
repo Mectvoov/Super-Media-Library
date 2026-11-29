@@ -10,6 +10,8 @@ if (!page || page.note_type !== "media") {
   return;
 }
 
+await dv.view("媒体库/视图/导航栏", { section: "library" });
+
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
 const typeDefinitions = typeController?.getTypes() || [];
 const typeLabels = Object.fromEntries(typeDefinitions.map(type => [type.id, type.label]));
@@ -404,10 +406,6 @@ for (const fact of facts) {
 }
 
 const genres = toArray(page.genres).map(plainText).filter(Boolean);
-if (genres.length) {
-  const genreRow = info.createDiv({ cls: "media-work-genres" });
-  for (const genre of genres.slice(0, 8)) genreRow.createSpan({ text: genre });
-}
 
 const ratings = info.createDiv({ cls: "media-work-ratings" });
 const personal = ratings.createDiv({ cls: "media-work-rating" });
@@ -432,7 +430,15 @@ if (directors.length) credits.push(`导演：${directors.slice(0, 3).join(" / ")
 const artists = toArray(page.artists).map(plainText).filter(Boolean);
 if (artists.length) credits.push(`表演者：${artists.slice(0, 3).join(" / ")}`);
 if (page.developer) credits.push(`开发：${plainText(page.developer)}`);
-if (credits.length) info.createDiv({ cls: "media-work-credits", text: credits.join("　") });
+if (genres.length || credits.length) {
+  const extra = info.createEl("details", { cls: "media-work-more" });
+  extra.createEl("summary", { text: "更多资料" });
+  if (genres.length) {
+    const genreRow = extra.createDiv({ cls: "media-work-genres" });
+    for (const genre of genres.slice(0, 8)) genreRow.createSpan({ text: genre });
+  }
+  if (credits.length) extra.createDiv({ cls: "media-work-credits", text: credits.join("　") });
+}
 
 const mediaFile = app.vault.getAbstractFileByPath(page.file.path);
 let liveFinishedAt = dateText(page.finished_at);

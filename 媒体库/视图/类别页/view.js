@@ -44,6 +44,13 @@ if (!meta) {
   return;
 }
 
+await dv.view("媒体库/视图/导航栏", {
+  section: ["pending", "paused"].includes(meta.mode) ? "backlog" : "library",
+  showSections: true
+});
+await dv.view("媒体库/视图/作品卡片");
+const artwork = window.__mediaLibraryCardArtwork;
+
 const metaForPage = page => Object.values(typeMeta).find(item => item.type === page.media_type) || {
   type: page.media_type || "media",
   label: "作品",
@@ -193,7 +200,7 @@ if (meta.quickAddChoiceId && typeController?.isEnabled(meta.type)) {
 }
 
 const toolbar = root.createDiv({ cls: "media-category-toolbar" });
-const filters = toolbar.createDiv({ cls: "media-category-filters", attr: { role: "tablist", "aria-label": "筛选作品" } });
+const filters = toolbar.createDiv({ cls: "media-category-filters", attr: { role: "group", "aria-label": "筛选作品" } });
 const filterDefs = meta.mode === "pending" || meta.mode === "paused"
   ? [
       ["all", "全部", () => true],
@@ -271,16 +278,10 @@ const renderCard = page => {
   card.setAttr("aria-label", `打开 ${titleFor(page)}`);
 
   const cover = card.createDiv({ cls: "media-category-cover" });
-  const coverPath = coverUrl(page);
-  if (coverPath) {
-    const image = cover.createEl("img", { attr: { src: coverPath, alt: `${titleFor(page)}封面`, loading: "lazy" } });
-    image.addEventListener("error", () => {
-      image.remove();
-      cover.createSpan({ cls: "media-category-cover-fallback", text: itemMeta.label });
-    });
-  } else {
-    cover.createSpan({ cls: "media-category-cover-fallback", text: itemMeta.label });
-  }
+  artwork.mount(cover, {
+    url: coverUrl(page), alt: `${titleFor(page)}封面`,
+    label: itemMeta.label, fallbackClass: "media-category-cover-fallback"
+  });
 
   if (page.status === "进行中") cover.createSpan({ cls: "media-category-cover-state", text: itemMeta.active });
 
@@ -329,7 +330,7 @@ for (const [key, label, predicate] of filterDefs) {
   const count = allItems.filter(predicate).length;
   const button = filters.createEl("button", {
     cls: key === state.filter ? "is-active" : "",
-    attr: { type: "button", role: "tab", "aria-selected": key === state.filter ? "true" : "false" }
+    attr: { type: "button", "aria-pressed": key === state.filter ? "true" : "false" }
   });
   button.createSpan({ text: label });
   button.createSpan({ cls: "media-category-filter-count", text: String(count) });
@@ -338,14 +339,16 @@ for (const [key, label, predicate] of filterDefs) {
     for (const sibling of filters.querySelectorAll("button")) {
       const selected = sibling === button;
       sibling.toggleClass("is-active", selected);
-      sibling.setAttr("aria-selected", selected ? "true" : "false");
+      sibling.setAttr("aria-pressed", selected ? "true" : "false");
     }
     render();
   });
 }
 
 search.addEventListener("input", () => {
-  state.query = queryController.normalize(search.value);
+  const query = queryController.normalize(search.value);
+  if (query === state.query) return;
+  state.query = query;
   render();
 });
 
