@@ -302,6 +302,7 @@ const render = () => {
   const monthlyCounts = Array.from({ length: 12 }, (_, index) =>
     yearRecords.filter(item => item.month === index + 1).length);
   const maxMonth = Math.max(1, ...monthlyCounts);
+  const monthCountLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
   const monthChart = timelinePanel.createDiv({ cls: "media-review-months" });
   monthlyCounts.forEach((count, index) => {
     const month = index + 1;
@@ -315,7 +316,7 @@ const render = () => {
       count ? `${Math.max(10, count / maxMonth * 82)}%` : "3px"
     );
     const track = button.createSpan({ cls: "media-review-month-track" });
-    track.createSpan({ cls: "media-review-month-count", text: count ? String(count) : "" });
+    track.createSpan({ cls: "media-review-month-count", text: count ? monthCountLabel.format(count) : "" });
     const bar = track.createSpan({ cls: "media-review-month-bar" });
     button.createSpan({ cls: "media-review-month-label", text: `${month}月` });
     button.addEventListener("click", () => {
@@ -334,12 +335,13 @@ const render = () => {
 
   const typePanel = overview.createDiv({ cls: "media-review-panel media-review-types-panel" });
   sectionTitle(typePanel, "体验构成", `${yearRecords.length} 次体验`);
-    const typeCounts = reviewTypeIds.map(type => ({
+  const typeCounts = reviewTypeIds.map(type => ({
     type,
     count: yearRecords.filter(item => item.type === type).length
   })).filter(item => item.count > 0);
   const maxType = Math.max(1, ...typeCounts.map(item => item.count));
   const typeBars = typePanel.createDiv({ cls: "media-review-type-bars" });
+  if (!typeCounts.length) typeBars.createDiv({ cls: "media-review-inline-empty", text: "本年暂无已记录的体验构成。" });
   for (const item of typeCounts) {
     const row = typeBars.createDiv({ cls: `media-review-type-row is-${item.type}` });
     row.createSpan({ cls: "media-review-type-name", text: typeMeta[item.type].label });
@@ -370,7 +372,8 @@ const render = () => {
     for (const [label, value, cls] of investmentItems) {
       const card = investmentGrid.createDiv({ cls: `media-review-investment-card is-${cls}` });
       card.createDiv({ cls: "media-review-investment-label", text: label });
-      card.createDiv({ cls: "media-review-investment-value", text: value });
+      const metric = card.createDiv({ cls: "media-review-investment-value" });
+      for (const unit of value.split(/ (?=\d)/)) metric.createSpan({ text: unit });
     }
   } else {
     investmentGrid.createDiv({ cls: "media-review-inline-empty", text: "本年完成记录里还没有可计算的规模数据。" });

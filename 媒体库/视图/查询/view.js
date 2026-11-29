@@ -1,5 +1,5 @@
 // Shared, read-only search rules for the full search and category pages.
-if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 4) {
+if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 5) {
   const scrollBindings = new WeakMap();
   const toArray = value => {
     if (!value) return [];
@@ -132,13 +132,17 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 4) {
     if (!host) return;
     const previous = scrollBindings.get(host);
     if (previous) host.removeEventListener("scroll", previous);
+    // Obsidian can emit a scroll while the new Dataview content is laying out.
+    // Do not save that intermediate position over the position we are restoring.
+    const savedTop = Math.max(0, Number(state.scrollTop) || 0);
+    let restoring = true;
     const onScroll = () => {
       if (!container.isConnected) {
         host.removeEventListener("scroll", onScroll);
         if (scrollBindings.get(host) === onScroll) scrollBindings.delete(host);
         return;
       }
-      if (state.scrollTop === host.scrollTop) return;
+      if (restoring || state.scrollTop === host.scrollTop) return;
       state.scrollTop = host.scrollTop;
       persist();
     };
@@ -146,8 +150,9 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 4) {
     scrollBindings.set(host, onScroll);
     window.setTimeout(() => {
       if (container.isConnected && scrollBindings.get(host) === onScroll) {
-        host.scrollTop = Math.max(0, Number(state.scrollTop) || 0);
+        host.scrollTop = savedTop;
       }
+      restoring = false;
     }, 80);
   };
   // Let bursts of keystrokes settle while filters and explicit reset stay immediate.
@@ -169,5 +174,5 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 4) {
       },
     };
   };
-  window.__mediaLibraryQuery = { version: 4, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
+  window.__mediaLibraryQuery = { version: 5, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
 }

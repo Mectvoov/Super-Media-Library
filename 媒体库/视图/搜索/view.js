@@ -373,7 +373,8 @@ const render = () => {
     && state.type === "all"
     && state.status === "all"
     && state.rating === "all"
-    && !state.favorite;
+    && !state.favorite
+    && state.sort === "relevance";
   resultSummary.setText(state.query
     ? `找到 ${visible.length} 部与“${searchInput.value.trim()}”匹配的作品`
     : `显示 ${visible.length} 部作品`);

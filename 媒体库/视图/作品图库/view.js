@@ -533,16 +533,23 @@ const renderCard = (grid, path) => {
 };
 
 // 组内添加：可以加单张/多张图，也可以加一个文件夹（并入当前组）。
-const chooseSource = (event, onImages, onFolder) => {
+const chooseSource = (event, onImages, onFolder, anchorEl = null) => {
   const MenuClass = obsidian.Menu;
-  if (typeof MenuClass !== "function" || !event) {
+  if (typeof MenuClass !== "function" || (!event && !anchorEl)) {
     onImages();
     return;
   }
   const menu = new MenuClass();
   menu.addItem(item => item.setTitle("添加图片").setIcon("image").onClick(() => onImages()));
   menu.addItem(item => item.setTitle("添加文件夹").setIcon("folder").onClick(() => onFolder()));
-  menu.showAtMouseEvent(event);
+  if (event && typeof event.clientX === "number" && (event.clientX || event.clientY)) {
+    menu.showAtMouseEvent(event);
+  } else if (anchorEl && typeof menu.showAtPosition === "function") {
+    const rect = anchorEl.getBoundingClientRect();
+    menu.showAtPosition({ x: Math.round(rect.left), y: Math.round(rect.bottom) });
+  } else if (event) {
+    menu.showAtMouseEvent(event);
+  }
 };
 
 const addTile = (grid, group, empty = false) => {
@@ -552,8 +559,12 @@ const addTile = (grid, group, empty = false) => {
     tile.createDiv({ cls: "media-gallery-add-label", text: "添加图组" });
     tile.createDiv({ cls: "media-gallery-add-sub", text: "选图片或文件夹，按导入时间成组" });
   }
-  tile.setAttr("title", group ? `向「${group}」添加图片` : "导入图片组");
-  tile.addEventListener("click", event => {
+  const label = group ? `向「${group}」添加图片` : "导入图片组";
+  tile.setAttr("title", label);
+  tile.setAttr("role", "button");
+  tile.setAttr("tabindex", "0");
+  tile.setAttr("aria-label", label);
+  const trigger = event => {
     const target = empty ? "" : group;
     const addImages = async () => {
       const picked = await pickExternalFiles();
@@ -565,7 +576,13 @@ const addTile = (grid, group, empty = false) => {
       if (!picked.length) return;
       await importFiles(picked, { group: target });
     };
-    chooseSource(event, addImages, addFolder);
+    chooseSource(event, addImages, addFolder, tile);
+  };
+  tile.addEventListener("click", trigger);
+  tile.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    trigger(event);
   });
 };
 
@@ -675,6 +692,7 @@ const renderGroup = (group, paths) => {
     // hidden 属性会被 .media-gallery-grid 的 display:grid 盖掉，所以用 class 控制
     grid.toggleClass("is-collapsed", isCollapsed);
     grid.hidden = isCollapsed;
+    toggle.setAttr("aria-expanded", String(!isCollapsed));
     if (typeof obsidian.setIcon === "function") {
       obsidian.setIcon(toggle, isCollapsed ? "chevron-right" : "chevron-down");
     } else {
@@ -684,11 +702,19 @@ const renderGroup = (group, paths) => {
   // 只有图标本身能折叠，标题文字不响应
   toggle.setAttr("title", "收起或展开这一组");
   toggle.setAttr("aria-label", "收起或展开这一组");
-  toggle.addEventListener("click", () => {
+  toggle.setAttr("role", "button");
+  toggle.setAttr("tabindex", "0");
+  const toggleGroup = () => {
     if (collapsedGroups.has(group)) collapsedGroups.delete(group);
     else collapsedGroups.add(group);
     saveCollapsed();
     applyCollapsed();
+  };
+  toggle.addEventListener("click", toggleGroup);
+  toggle.addEventListener("keydown", event => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    toggleGroup();
   });
   applyCollapsed();
 };

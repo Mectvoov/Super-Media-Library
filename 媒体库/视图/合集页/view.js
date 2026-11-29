@@ -195,7 +195,8 @@ const defaultDescription = isSeries
   ? "按发布时间整理的系列作品。在作品的系列属性中关联本页后，会自动加入右侧列表。"
   : "成员由直接加入的作品与所属系列继承的作品共同组成，并按发布时间排列。";
 
-const root = dv.container.createDiv({ cls: `media-collection-layout is-${page.collection_kind || "collection"}` });
+const frame = dv.container.createDiv({ cls: "media-collection-frame" });
+const root = frame.createDiv({ cls: `media-collection-layout is-${page.collection_kind || "collection"}` });
 const profile = root.createEl("aside", { cls: "media-collection-profile" });
 const cover = profile.createDiv({ cls: "media-collection-cover" });
 const coverUrl = resourceUrl(page.cover);
