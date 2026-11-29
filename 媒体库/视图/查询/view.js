@@ -1,5 +1,5 @@
 // Shared, read-only search rules for the full search and category pages.
-if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 3) {
+if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 4) {
   const scrollBindings = new WeakMap();
   const toArray = value => {
     if (!value) return [];
@@ -121,7 +121,8 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 3) {
   };
   const saveState = (key, state) => {
     try {
-      window.localStorage.setItem(key, JSON.stringify(state));
+      const next = JSON.stringify(state);
+      if (window.localStorage.getItem(key) !== next) window.localStorage.setItem(key, next);
     } catch (error) {
       console.warn("无法保存媒体库筛选状态", error);
     }
@@ -132,14 +133,41 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 3) {
     const previous = scrollBindings.get(host);
     if (previous) host.removeEventListener("scroll", previous);
     const onScroll = () => {
+      if (!container.isConnected) {
+        host.removeEventListener("scroll", onScroll);
+        if (scrollBindings.get(host) === onScroll) scrollBindings.delete(host);
+        return;
+      }
+      if (state.scrollTop === host.scrollTop) return;
       state.scrollTop = host.scrollTop;
       persist();
     };
     host.addEventListener("scroll", onScroll, { passive: true });
     scrollBindings.set(host, onScroll);
     window.setTimeout(() => {
-      host.scrollTop = Math.max(0, Number(state.scrollTop) || 0);
+      if (container.isConnected && scrollBindings.get(host) === onScroll) {
+        host.scrollTop = Math.max(0, Number(state.scrollTop) || 0);
+      }
     }, 80);
   };
-  window.__mediaLibraryQuery = { version: 3, normalize, createIndex, matches, readState, saveState, bindScroll };
+  // Let bursts of keystrokes settle while filters and explicit reset stay immediate.
+  const createRenderQueue = (root, render) => {
+    const win = root.ownerDocument.defaultView || window;
+    let timer;
+    const cancel = () => {
+      win.clearTimeout(timer);
+      timer = undefined;
+    };
+    return {
+      cancel,
+      schedule() {
+        cancel();
+        timer = win.setTimeout(() => {
+          timer = undefined;
+          if (root.isConnected) render();
+        }, 120);
+      },
+    };
+  };
+  window.__mediaLibraryQuery = { version: 4, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
 }

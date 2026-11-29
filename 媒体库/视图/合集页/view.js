@@ -8,6 +8,12 @@ if (!page || page.note_type !== "media_collection") {
   return;
 }
 
+await dv.view("媒体库/视图/导航栏", {
+  section: "library",
+  showSections: true,
+  subsection: "媒体库/导航/合集索引.md"
+});
+
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
 const typeLabels = Object.fromEntries((typeController?.getTypes() || []).map(type => [type.id, type.label]));
 

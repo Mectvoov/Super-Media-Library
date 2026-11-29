@@ -47,5 +47,5 @@ const secondary = section === "library" ? [
 ] : [];
 if (input?.showSections && secondary.length) {
   const subnav = shell.createEl("nav", { cls: "media-library-secondary-nav", attr: { "aria-label": "当前分区" } });
-  for (const [label, path] of secondary) createLink(subnav, label, path, currentPath === path);
+  for (const [label, path] of secondary) createLink(subnav, label, path, currentPath === path || input?.subsection === path);
 }

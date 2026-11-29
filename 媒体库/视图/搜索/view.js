@@ -198,7 +198,7 @@ const resetButton = secondaryFilters.createEl("button", {
 });
 
 const resultHeader = root.createDiv({ cls: "media-search-result-header" });
-const resultSummary = resultHeader.createDiv({ cls: "media-search-result-summary" });
+const resultSummary = resultHeader.createDiv({ cls: "media-search-result-summary", attr: { role: "status" } });
 const sortWrap = resultHeader.createDiv({ cls: "media-search-sort" });
 sortWrap.createSpan({ text: "排序：" });
 const sortSelect = sortWrap.createEl("select", { attr: { "aria-label": "结果排序" } });
@@ -348,7 +348,9 @@ const renderCard = entry => {
   }
 };
 
+const refresh = queryController.createRenderQueue(root, () => render());
 const render = () => {
+  refresh.cancel();
   const candidates = entries.filter(matchesNonTypeFilters);
   const visible = candidates
     .filter(entry => state.type === "all" || entry.page.media_type === state.type)
@@ -389,7 +391,8 @@ searchInput.addEventListener("input", () => {
   const query = normalize(searchInput.value);
   if (query === state.query) return;
   state.query = query;
-  render();
+  persistState();
+  refresh.schedule();
 });
 searchInput.addEventListener("keydown", event => {
   if (event.key !== "Escape" || !searchInput.value) return;
@@ -435,5 +438,5 @@ resetButton.addEventListener("click", () => {
 });
 
 render();
-queryController.bindScroll(dv.container, state, persistState);
+queryController.bindScroll(root, state, persistState);
 if (!state.query && state.scrollTop < 100) window.setTimeout(() => searchInput.focus(), 80);

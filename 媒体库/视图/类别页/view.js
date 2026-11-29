@@ -286,7 +286,7 @@ const renderCard = page => {
   if (page.status === "进行中") cover.createSpan({ cls: "media-category-cover-state", text: itemMeta.active });
 
   const copy = card.createDiv({ cls: "media-category-card-copy" });
-  copy.createDiv({ cls: "media-category-card-title", text: titleFor(page) });
+  copy.createDiv({ cls: "media-category-card-title", text: titleFor(page), attr: { title: titleFor(page) } });
 
   const genres = toArray(page.genres).map(plainText).filter(Boolean).slice(0, 2);
   const secondary = [yearFor(page), genres.join(" / ")].filter(Boolean).join(" · ");
@@ -315,7 +315,9 @@ const renderCard = page => {
   }
 };
 
+const refresh = queryController.createRenderQueue(root, () => render());
 const render = () => {
+  refresh.cancel();
   const visible = allItems.filter(page => matchesFilter(page) && matchesSearch(page)).sort(compareItems);
   gallery.empty();
   gallery.toggleClass("is-list", state.view === "list");
@@ -349,7 +351,8 @@ search.addEventListener("input", () => {
   const query = queryController.normalize(search.value);
   if (query === state.query) return;
   state.query = query;
-  render();
+  persistState();
+  refresh.schedule();
 });
 
 sort.addEventListener("change", () => {
@@ -376,4 +379,4 @@ listButton.addEventListener("click", () => {
 });
 
 render();
-queryController.bindScroll(dv.container, state, persistState);
+queryController.bindScroll(root, state, persistState);
