@@ -1,0 +1,183 @@
+/* Phase 4.0 — Obsidian Mobile homepage geometry only; Klein Spectrum supplies materials. */
+body.is-mobile .media-library-home .media-home-dashboard {
+  padding-block-end: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+/* Obsidian positions its floating phone navbar over the scroll surface.
+   Use its geometry when available; never change the bar or the native scroller. */
+body.is-mobile.is-phone.is-floating-nav .media-library-home .media-home-dashboard {
+  padding-block-end: calc(
+    var(--navbar-height, 52px) +
+    max(var(--navbar-bottom-offset, 0px), env(safe-area-inset-bottom, 0px)) + 12px
+  );
+}
+
+body.is-mobile .media-library-home .media-home-header {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-block-end: 12px;
+}
+
+body.is-mobile .media-library-home .media-home-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 3px;
+}
+
+body.is-mobile .media-library-home :is(.media-home-identity h1, .media-home-subtitle) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body.is-mobile .media-library-home .media-home-actions {
+  display: block;
+  box-sizing: border-box;
+  min-inline-size: 0;
+  inline-size: 100%;
+}
+
+body.is-mobile .media-library-home .media-home-primary-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+}
+
+body.is-mobile .media-library-home .media-home-main-action {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: 44px;
+  block-size: auto;
+  padding: 5px 6px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body.is-mobile .media-library-home .media-home-active {
+  margin-block-end: 16px;
+}
+
+body.is-mobile .media-library-home .media-home-active .media-home-section-heading {
+  min-block-size: 0;
+  margin-block-end: 8px;
+}
+
+body.is-mobile .media-library-home .media-home-active-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: none;
+  max-block-size: none;
+  overflow: visible;
+  gap: 4px;
+  padding: 5px;
+}
+
+body.is-mobile .media-library-home .media-home-active-list .media-home-active-item {
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: start;
+  min-inline-size: 0;
+  gap: 8px;
+  padding: 6px;
+}
+
+body.is-mobile .media-library-home .media-home-active-cover {
+  inline-size: 100%;
+  aspect-ratio: 2 / 3;
+}
+
+body.is-mobile .media-library-home .media-home-active-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title open" "meta open" "progress progress";
+  align-self: stretch;
+  align-items: center;
+  column-gap: 6px;
+}
+
+body.is-mobile .media-library-home .media-home-active-title {
+  grid-area: title;
+  align-self: end;
+}
+
+body.is-mobile .media-library-home .media-home-active-detail {
+  grid-area: meta;
+  align-self: start;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  margin: 0;
+}
+
+body.is-mobile .media-library-home .media-home-active-list .media-home-resume-open {
+  grid-area: open;
+  justify-content: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  margin: 0;
+  padding-inline: 4px;
+  text-align: center;
+}
+
+body.is-mobile .media-library-home .media-home-active-list .media-home-progress-row {
+  grid-area: progress;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  margin-block-start: 4px;
+}
+
+body.is-mobile .media-library-home .media-home-progress-controls {
+  inline-size: 100%;
+  grid-template-columns: 44px minmax(44px, 1fr) 44px;
+  gap: 4px;
+}
+
+body.is-mobile .media-library-home .media-home-progress-controls > :is(button, .is-complete) {
+  inline-size: 100%;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  block-size: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+body.is-mobile .media-library-home :is(
+  .media-home-main-action, .media-home-resume-open, .media-home-progress-controls button
+) {
+  touch-action: manipulation;
+}
+
+body.is-mobile .media-library-home .media-home-resume-more {
+  grid-column: 1 / -1;
+}
+
+body.is-mobile .media-library-home .media-home-resume-more > summary {
+  box-sizing: border-box;
+  min-block-size: 44px;
+}
+
+@container media-home (min-width: 561px) {
+  body.is-mobile .media-library-home .media-home-header {
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 2fr);
+    padding-inline: 16px;
+  }
+}
+
+@container media-home (min-width: 680px) {
+  body.is-mobile .media-library-home .media-home-active-list:has(> .media-home-active-item:nth-of-type(2)) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* A split pane can be narrower than any supported phone viewport. */
+@container media-home (max-width: 224px) {
+  body.is-mobile .media-library-home .media-home-active-list .media-home-active-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  body.is-mobile .media-library-home .media-home-active-cover {
+    inline-size: 42px;
+  }
+}

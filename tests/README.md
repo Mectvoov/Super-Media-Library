@@ -124,3 +124,15 @@ node tests/bench/obsidian-live.bench.js --review-only --scale 1000 --runs 18 --v
 ```
 
 首屏仍等待两次动画帧，从首条真实记录挂载事件接入，不依赖容易迟到的定时器轮询。保留完整挂载时间、环境、原始样本、中位和 p95。100 ms 中位目标不变；历史轮询口径与事件口径分别报告。
+
+### Phase 4.0 移动首页模拟
+
+将当前应用文件同步到按上文创建并已打开的**一次性测试库**，启用 Dataview JavaScript 与 `media-library` 片段，不启用 Imagine / Claudian。准备 Playwright（Chromium 使用已安装的 Google Chrome；WebKit 可用 Playwright 安装）。示例：
+
+```bash
+PLAYWRIGHT_MODULE=/absolute/path/to/node_modules/playwright \
+  node tests/visual/mobile-homepage.live.js --vault "<测试Vault名>" \
+  --engine webkit --artifacts /absolute/path/to/audit-output
+```
+
+省略 `--engine webkit` 使用 Chromium。输出含几何指标和同一批合成数据的前后对照截图。桌面模拟不代替 iOS Obsidian／WKWebView 真机验收。
