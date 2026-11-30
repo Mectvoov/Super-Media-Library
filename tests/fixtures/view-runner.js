@@ -405,6 +405,13 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
         }
         return;
       }
+      if (normalized === "媒体库/视图/索引") {
+        if (!sharedWindow.__mediaLibraryIndex) {
+          const { createVaultIndexManager } = require(path.join(REPO_ROOT, "媒体库/视图/索引/view.js"));
+          sharedWindow.__mediaLibraryIndex = createVaultIndexManager();
+        }
+        return;
+      }
       const absJs = path.join(REPO_ROOT, `${normalized}/view.js`);
       if (!fs.existsSync(absJs)) return;
       const subCode = fs.readFileSync(absJs, "utf8");

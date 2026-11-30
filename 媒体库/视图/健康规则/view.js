@@ -1,5 +1,5 @@
 // Read-only checks. Keep findings as pointers to source notes; never repair data on render.
-if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 2) {
+if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 3) {
   const dateText = value => {
     if (!value) return "";
     if (typeof value.toFormat === "function") return value.toFormat("yyyy-MM-dd");
@@ -12,7 +12,7 @@ if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 2) {
   const indexFor = page => Math.round(Number(page?.experience_index) || 1);
   const sanitizeBase = name => String(name || "").replace(/[\\/:*?"<>|#\[\]]/g, "-");
 
-  const inspect = (works, records) => {
+  const inspect = (works, records, groups = []) => {
     const issues = [];
     const add = (code, level, page, message) => issues.push({ code, level, path: pathFor(page), title: titleFor(page), message });
     const worksByPath = new Map(works.map(work => [pathFor(work).replace(/\.md$/i, ""), work]));
@@ -90,7 +90,48 @@ if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 2) {
         else sourceKeys.set(key, work);
       }
     }
+    // Optional read-only relationship ambiguity checks across works and collections/series
+    const groupList = Array.isArray(groups) ? groups : [];
+    const duplicateGroupNames = new Set();
+    const seenGroupNames = new Set();
+    for (const g of groupList) {
+      const name = g?.file?.name;
+      if (!name) continue;
+      if (seenGroupNames.has(name)) duplicateGroupNames.add(name);
+      else seenGroupNames.add(name);
+    }
+    const toList = val => !val ? [] : (Array.isArray(val) ? val : (typeof val.array === "function" ? val.array() : [val]));
+    for (const work of works) {
+      for (const rel of toList(work.related)) {
+        const raw = linkPath(rel);
+        if (raw && !raw.includes("/") && duplicateWorkNames.has(raw)) {
+          add("ambiguous-related-link", "warning", work, `相关作品链接「${raw}」存在跨目录重名歧义，请改为完整路径链接。`);
+        }
+      }
+      if (duplicateGroupNames.size) {
+        const rawSeries = linkPath(work.series);
+        if (rawSeries && !rawSeries.includes("/") && duplicateGroupNames.has(rawSeries)) {
+          add("ambiguous-group-link", "warning", work, `系列链接「${rawSeries}」存在跨目录重名歧义，请改为完整路径链接。`);
+        }
+        for (const col of toList(work.collections)) {
+          const rawCol = linkPath(col);
+          if (rawCol && !rawCol.includes("/") && duplicateGroupNames.has(rawCol)) {
+            add("ambiguous-group-link", "warning", work, `合集链接「${rawCol}」存在跨目录重名歧义，请改为完整路径链接。`);
+          }
+        }
+      }
+    }
+    if (duplicateGroupNames.size) {
+      for (const g of groupList) {
+        for (const col of toList(g.collections)) {
+          const rawCol = linkPath(col);
+          if (rawCol && !rawCol.includes("/") && duplicateGroupNames.has(rawCol)) {
+            add("ambiguous-group-link", "warning", g, `所属合集链接「${rawCol}」存在跨目录重名歧义，请改为完整路径链接。`);
+          }
+        }
+      }
+    }
     return issues;
   };
-  window.__mediaLibraryHealth = { version: 2, inspect };
+  window.__mediaLibraryHealth = { version: 3, inspect };
 }

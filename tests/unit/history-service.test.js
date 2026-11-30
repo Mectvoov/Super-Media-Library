@@ -198,7 +198,7 @@ describe("ExperienceHistoryService Unit Tests (Phase 3.2.1)", () => {
     vm.createContext(sandbox);
     vm.runInContext(code, sandbox);
     const health = sandbox.window.__mediaLibraryHealth;
-    assert.equal(health.version, 2);
+    assert.ok(health.version >= 2);
 
     const works = [
       { title: "同名A", status: "已完成", experience_index: 1, file: { name: "同名", path: "媒体库/作品/同名.md" } },
