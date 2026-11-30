@@ -1,4 +1,14 @@
 await dv.view("媒体库/视图/主题");
+await dv.view("媒体库/视图/生命周期");
+
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = window.__mediaLibraryLifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "collection-index",
+  win: viewWin
+});
 
 const toArray = value => {
   if (!value) return [];
@@ -171,7 +181,7 @@ const searchInput = search.createEl("input", {
 const navigation = sidebar.createDiv({ cls: "media-collection-index-navigation" });
 const panel = root.createEl("main", { cls: "media-collection-index-panel" });
 
-const compactLayout = window.matchMedia("(max-width: 680px)");
+const compactLayout = viewWin.matchMedia("(max-width: 680px)");
 let mobileListScrollTop = 0;
 
 const pageScroller = () => root.closest(".markdown-preview-view, .cm-scroller, .view-content");
@@ -207,7 +217,7 @@ const syncMobileVisibility = () => {
 const leaveMobileDetail = () => {
   root.classList.remove("is-mobile-detail");
   syncMobileVisibility();
-  requestAnimationFrame(() => {
+  scope.requestAnimationFrame(() => {
     const scroller = pageScroller();
     if (scroller) scroller.scrollTo({ top: mobileListScrollTop, behavior: "auto" });
     const activeItem = navigation.querySelector(".media-collection-index-nav-item.is-selected");
@@ -489,7 +499,7 @@ const renderPanel = group => {
 };
 
 searchInput.addEventListener("input", () => renderNavigation(searchInput.value));
-compactLayout.addEventListener?.("change", syncMobileVisibility);
+scope.addMediaQueryListener(compactLayout, syncMobileVisibility);
 renderNavigation();
 renderPanel(selected);
 syncMobileVisibility();

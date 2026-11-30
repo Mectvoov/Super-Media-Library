@@ -1,7 +1,16 @@
 await dv.view("媒体库/视图/主题");
+await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/查询");
 
 const queryController = window.__mediaLibraryQuery;
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = window.__mediaLibraryLifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "media-category",
+  win: viewWin
+});
 
 const current = dv.current();
 const currentName = current?.file?.name || "";
@@ -315,7 +324,7 @@ const renderCard = page => {
   }
 };
 
-const refresh = queryController.createRenderQueue(root, () => render());
+const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
   refresh.cancel();
   const visible = allItems.filter(page => matchesFilter(page) && matchesSearch(page)).sort(compareItems);
@@ -379,4 +388,4 @@ listButton.addEventListener("click", () => {
 });
 
 render();
-queryController.bindScroll(root, state, persistState);
+queryController.bindScroll(root, state, persistState, scope);

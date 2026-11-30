@@ -59,7 +59,7 @@ describe("Domain Rules, Query Controller, Health Rules & Scroll Recovery", () =>
   it("query.bindScroll ignores early 0px layout scroll and persists subsequent user scroll (recovered from sml-phase25-scroll.js)", async () => {
     const win = loadViewScript("媒体库/视图/查询/view.js");
     const query = win.__mediaLibraryQuery;
-    assert.equal(query.version, 5);
+    assert.equal(query.version, 6);
 
     const listeners = new Map();
     const host = {

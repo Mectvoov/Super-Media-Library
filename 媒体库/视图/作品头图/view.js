@@ -1,10 +1,12 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/历史");
 await dv.view("媒体库/视图/进度");
 await dv.view("媒体库/视图/删除");
 
 const domain = window.__mediaLibraryDomain;
+const lifecycle = window.__mediaLibraryLifecycle;
 const historyService = window.__mediaLibraryHistory;
 const progressService = window.__mediaLibraryProgress;
 
@@ -13,6 +15,35 @@ const page = dv.current();
 if (!page || page.note_type !== "media") {
   return;
 }
+
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = lifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "work-hero",
+  win: viewWin
+});
+const waitScoped = ms => new Promise(resolve => {
+  if (scope.isDisposed()) {
+    resolve(false);
+    return;
+  }
+  let settled = false;
+  let cancelCleanup = null;
+  const done = ok => {
+    if (settled) return;
+    settled = true;
+    if (cancelCleanup) {
+      const fn = cancelCleanup;
+      cancelCleanup = null;
+      fn();
+    }
+    resolve(ok);
+  };
+  cancelCleanup = scope.addCleanup(() => done(false), "work-hero:wait");
+  scope.setTimeout(() => done(!scope.isDisposed()), ms);
+});
 
 await dv.view("媒体库/视图/导航栏", { section: "library" });
 
@@ -122,10 +153,11 @@ const updateBackdropFocusScale = () => {
 backdropFocus.addEventListener("load", updateBackdropFocusScale);
 if (typeof ResizeObserver === "function") {
   const resizeObserver = new ResizeObserver(() => {
-    if (!root.isConnected) resizeObserver.disconnect();
+    if (scope.isDisposed() || !root.isConnected) resizeObserver.disconnect();
     else updateBackdropFocusScale();
   });
   resizeObserver.observe(root);
+  scope.addObserver(resizeObserver);
 }
 if (customBackdrop) backdropFocus.setAttr("src", customBackdrop);
 
@@ -195,16 +227,23 @@ const localizeCoverPicker = () => {
   }
 
   if (!picker.mediaLibraryLocalizationObserver) {
-    const observer = new MutationObserver(() => localizeCoverPicker());
+    const observer = new MutationObserver(() => {
+      if (scope.isDisposed() || !picker.isConnected) {
+        observer.disconnect();
+        return;
+      }
+      localizeCoverPicker();
+    });
     observer.observe(picker, { childList: true, subtree: true });
     picker.mediaLibraryLocalizationObserver = observer;
+    scope.addObserver(observer);
   }
   return true;
 };
 
 const scheduleCoverPickerLocalization = () => {
-  requestAnimationFrame(() => localizeCoverPicker());
-  window.setTimeout(() => localizeCoverPicker(), 80);
+  scope.requestAnimationFrame(() => localizeCoverPicker());
+  scope.setTimeout(() => localizeCoverPicker(), 80);
 };
 
 // Imagine（albus-imagine）图片选择器：插件存在时才出现「Imagine 选图」，缺席时整块静默跳过
@@ -222,19 +261,33 @@ const imagineAvailable = () => {
 };
 
 const pickImageWithImagine = () => new Promise(resolve => {
+  if (scope.isDisposed()) {
+    resolve(null);
+    return;
+  }
   let accepted = false;
+  let settled = false;
   let timer = null;
+  let cancelCleanup = null;
   const settle = path => {
-    if (timer) window.clearTimeout(timer);
+    if (settled) return;
+    settled = true;
+    if (timer !== null) scope.clearTimeout(timer);
     timer = null;
+    if (cancelCleanup) {
+      const fn = cancelCleanup;
+      cancelCleanup = null;
+      fn();
+    }
     resolve(path || null);
   };
+  cancelCleanup = scope.addCleanup(() => settle(null), "work-hero:imagine-picker");
   const request = {
     version: 1,
     multiple: false,
     accept() {
       accepted = true;
-      if (timer) window.clearTimeout(timer);
+      if (timer !== null) scope.clearTimeout(timer);
       timer = null;
     },
     onSelect(paths) {
@@ -249,7 +302,7 @@ const pickImageWithImagine = () => new Promise(resolve => {
     settle(null);
     return;
   }
-  timer = window.setTimeout(() => {
+  timer = scope.setTimeout(() => {
     if (accepted) return;
     settle(null);
     showNotice("没有收到 Imagine 的响应，请确认插件已启用");
@@ -321,14 +374,16 @@ const mountImagineCoverButton = () => {
 
 const mountCoverControl = () => {
   const mountHost = posterActions.createDiv({ cls: "media-work-cover-mount" });
+  let mountable = null;
   try {
     const metaBind = app.plugins.getPlugin("obsidian-meta-bind-plugin");
     const declaration = 'INPUT[imageSuggester(optionQuery("媒体库/作品/封面"), title(选择封面)):cover]';
     const fieldType = metaBind?.api?.isInlineFieldDeclarationAndGetType(declaration);
     if (!metaBind?.api || !fieldType) throw new Error("Meta Bind API unavailable");
 
-    const mountable = metaBind.api.createInlineFieldOfTypeFromString(fieldType, declaration, page.file.path);
+    mountable = metaBind.api.createInlineFieldOfTypeFromString(fieldType, declaration, page.file.path);
     mountable.mount(mountHost);
+    scope.addMountable(mountable);
     mountHost.metaBindMountable = mountable;
 
     const label = cover ? "更换封面" : "选择封面";
@@ -357,6 +412,7 @@ const mountCoverControl = () => {
       if (typeof Notice === "function") new Notice("封面选择器暂时无法打开，请检查 Meta Bind 是否已启用");
     });
   } catch (error) {
+    try { if (mountable?.isMounted?.() !== false) mountable?.unmount?.(); } catch {}
     mountHost.remove();
     console.error("作品封面选择器加载失败", error);
   }
@@ -609,7 +665,7 @@ const mountMetadataEditor = () => {
     if (!ModalClass) {
       ModalClass = class {
         open() {
-          this.overlayEl = document.body.createDiv({ cls: "media-metadata-overlay modal-container" });
+          this.overlayEl = viewDoc.body.createDiv({ cls: "media-metadata-overlay modal-container" });
           this.modalEl = this.overlayEl.createDiv({
             cls: "media-metadata-editor-modal modal",
             attr: { role: "dialog", "aria-modal": "true", "aria-label": "编辑作品资料" }
@@ -625,7 +681,8 @@ const mountMetadataEditor = () => {
           this.handleKeydown = event => {
             if (event.key === "Escape") this.close();
           };
-          document.addEventListener("keydown", this.handleKeydown);
+          this.removeKeydown = scope.addDomListener(viewDoc, "keydown", this.handleKeydown);
+          this.removeScopeClose = scope.addCleanup(() => this.close(), "work-hero:metadata-modal");
           closeButton.addEventListener("click", () => this.close());
           this.overlayEl.addEventListener("click", event => {
             if (event.target === this.overlayEl) this.close();
@@ -634,7 +691,12 @@ const mountMetadataEditor = () => {
         }
 
         close() {
-          document.removeEventListener("keydown", this.handleKeydown);
+          if (this._closed) return;
+          this._closed = true;
+          this.removeKeydown?.();
+          this.removeKeydown = null;
+          this.removeScopeClose?.();
+          this.removeScopeClose = null;
           this.onClose();
           this.overlayEl?.remove();
         }
@@ -921,7 +983,7 @@ const mountBackdropControl = () => {
     if (!ModalClass) {
       ModalClass = class {
         open() {
-          this.overlayEl = document.body.createDiv({ cls: "media-backdrop-overlay modal-container" });
+          this.overlayEl = viewDoc.body.createDiv({ cls: "media-backdrop-overlay modal-container" });
           this.modalEl = this.overlayEl.createDiv({
             cls: "media-backdrop-editor-modal modal",
             attr: { role: "dialog", "aria-modal": "true", "aria-label": "横幅编辑器" }
@@ -937,7 +999,8 @@ const mountBackdropControl = () => {
           this.handleKeydown = event => {
             if (event.key === "Escape") this.close();
           };
-          document.addEventListener("keydown", this.handleKeydown);
+          this.removeKeydown = scope.addDomListener(viewDoc, "keydown", this.handleKeydown);
+          this.removeScopeClose = scope.addCleanup(() => this.close(), "work-hero:backdrop-modal");
           closeButton.addEventListener("click", () => this.close());
           this.overlayEl.addEventListener("click", event => {
             if (event.target === this.overlayEl) this.close();
@@ -946,7 +1009,12 @@ const mountBackdropControl = () => {
         }
 
         close() {
-          document.removeEventListener("keydown", this.handleKeydown);
+          if (this._closed) return;
+          this._closed = true;
+          this.removeKeydown?.();
+          this.removeKeydown = null;
+          this.removeScopeClose?.();
+          this.removeScopeClose = null;
           this.onClose();
           this.overlayEl?.remove();
         }
@@ -1643,10 +1711,10 @@ const mountProgress = host => {
       return false;
     } finally {
       setSaving(false);
-      if (pendingCommand !== null) {
+      if (pendingCommand !== null && !scope.isDisposed()) {
         const queued = pendingCommand;
         pendingCommand = null;
-        window.setTimeout(() => void executeProgressCommand(queued), 0);
+        scope.setTimeout(() => void executeProgressCommand(queued), 0);
       }
     }
   };
@@ -1729,7 +1797,7 @@ const mountProgress = host => {
       currentStatus = statusSelect.value || currentStatus;
     }
     statusSelect.dataset.mediaProgressSync = "true";
-    statusSelect.addEventListener("change", () => {
+    scope.addDomListener(statusSelect, "change", () => {
       currentStatus = statusSelect.value;
       render(savedProgress);
       if (statusSelect.value !== "已完成") return;
@@ -1737,13 +1805,13 @@ const mountProgress = host => {
         showNotice(`缺少总${config.unit === "页" ? "页数" : config.unit === "集" ? "集数" : "时长"}，无法自动补满进度`);
         return;
       }
-      window.setTimeout(() => void executeProgressCommand({ kind: "absolute", value: liveTotal }), 80);
+      scope.setTimeout(() => void executeProgressCommand({ kind: "absolute", value: liveTotal }), 80);
     });
     return true;
   };
 
   render(savedProgress);
-  if (!attachCompletionSync()) window.setTimeout(attachCompletionSync, 180);
+  if (!attachCompletionSync()) scope.setTimeout(attachCompletionSync, 180);
   const progressCallout = host.closest('.callout[data-callout="media-control"]');
   progressCallout?.addEventListener("media-experience-started", () => {
     savedProgress = 0;
@@ -2028,18 +2096,22 @@ const mountDateControls = note => {
 
   // 日期跟着状态走：状态变成「进行中」= 开始日期，变成「已完成」= 完成日期。
   const recordDateForStatus = (field, labelText, expectedStatus, statusSelect) => {
-    if (pendingDates.has(field)) return;
+    if (scope.isDisposed() || pendingDates.has(field)) return;
     const today = localToday();
     if (statusSelect.value !== expectedStatus) return;
     pendingDates.add(field);
-    window.setTimeout(async () => {
-      if (statusSelect.value !== expectedStatus) {
+    scope.setTimeout(async () => {
+      if (scope.isDisposed() || statusSelect.value !== expectedStatus) {
         pendingDates.delete(field);
         return;
       }
       // 回到「进行中」时，旧的完成日期要清掉，否则开始会晚于结束
       if (field === "started_at" && values.finished_at && values.finished_at < today) {
         await controls.finished_at.commit("");
+      }
+      if (scope.isDisposed()) {
+        pendingDates.delete(field);
+        return;
       }
       const previous = values[field];
       if (previous === today) {
@@ -2050,28 +2122,28 @@ const mountDateControls = note => {
       controls[field].input.dispatchEvent(new Event("input"));
       const saved = await controls[field].commit(today);
       pendingDates.delete(field);
-      if (saved) showNotice(`${labelText}已记录为今天`);
+      if (saved && !scope.isDisposed()) showNotice(`${labelText}已记录为今天`);
     }, 80);
   };
 
   // 回到「待体验」等于这次体验还没开始，两个日期一起清零。
   const clearDatesForStatus = (expectedStatus, statusSelect) => {
-    if (statusSelect.value !== expectedStatus) return;
+    if (scope.isDisposed() || statusSelect.value !== expectedStatus) return;
     if (pendingDates.has("started_at") || pendingDates.has("finished_at")) return;
     if (!values.started_at && !values.finished_at) return;
     pendingDates.add("started_at");
     pendingDates.add("finished_at");
-    window.setTimeout(async () => {
-      if (statusSelect.value !== expectedStatus) {
+    scope.setTimeout(async () => {
+      if (scope.isDisposed() || statusSelect.value !== expectedStatus) {
         pendingDates.delete("started_at");
         pendingDates.delete("finished_at");
         return;
       }
       if (values.finished_at) await controls.finished_at.commit("");
-      if (values.started_at) await controls.started_at.commit("");
+      if (!scope.isDisposed() && values.started_at) await controls.started_at.commit("");
       pendingDates.delete("started_at");
       pendingDates.delete("finished_at");
-      showNotice("日期已清零");
+      if (!scope.isDisposed()) showNotice("日期已清零");
     }, 80);
   };
 
@@ -2080,7 +2152,7 @@ const mountDateControls = note => {
       Array.from(select.options || []).some(option => option.value === "已完成"));
     if (!statusSelect || statusSelect.dataset.mediaDateSync === "true") return false;
     statusSelect.dataset.mediaDateSync = "true";
-    statusSelect.addEventListener("change", () => {
+    scope.addDomListener(statusSelect, "change", () => {
       if (statusSelect.value === "待体验") {
         clearDatesForStatus("待体验", statusSelect);
       } else if (statusSelect.value === "进行中") {
@@ -2092,7 +2164,7 @@ const mountDateControls = note => {
     return true;
   };
 
-  if (!attachStatusSync()) window.setTimeout(attachStatusSync, 180);
+  if (!attachStatusSync()) scope.setTimeout(attachStatusSync, 180);
 };
 
 const mountExperienceHistory = note => {
@@ -2212,14 +2284,14 @@ const mountExperienceHistory = note => {
           renderHistory();
           try {
             await finalizeExperience(liveStatus === "弃置" ? "abandoned" : "completed", { index: currentIndex, status: true });
-            window.setTimeout(renderHistory, 180);
+            scope.setTimeout(renderHistory, 180);
             showNotice("历史记录已保存");
           } catch (error) {
             console.error("历史记录保存失败", error);
             showNotice("历史记录保存失败，作品当前状态未受影响");
           } finally {
             isBusy = false;
-            window.setTimeout(renderHistory, 220);
+            scope.setTimeout(renderHistory, 220);
           }
         });
       }
@@ -2335,6 +2407,7 @@ const mountExperienceHistory = note => {
   });
 
   const syncEndedExperience = async result => {
+    if (scope.isDisposed()) return;
     if (isBusy) {
       pendingResult = result;
       return;
@@ -2345,43 +2418,49 @@ const mountExperienceHistory = note => {
     setBusy(true);
     renderHistory();
     try {
-      await new Promise(resolve => window.setTimeout(resolve, 360));
-      if (requestedRevision !== statusRevision || liveStatus !== requestedStatus) return;
+      if (!await waitScoped(360)) return;
+      if (scope.isDisposed() || requestedRevision !== statusRevision || liveStatus !== requestedStatus) return;
       await finalizeExperience(result, { index: requestedIndex, status: true });
+      if (scope.isDisposed()) return;
       liveStatus = result === "completed" ? "已完成" : "弃置";
       currentIndex = liveExperienceIndex;
       if (result === "abandoned") callout.dispatchEvent(new CustomEvent("media-finished-date-cleared"));
-      window.setTimeout(renderHistory, 180);
+      scope.setTimeout(renderHistory, 180);
     } catch (error) {
-      if (error.message === "STALE_EXPERIENCE_ACTION") return;
+      if (error.message === "STALE_EXPERIENCE_ACTION" || scope.isDisposed()) return;
       console.error("体验历史保存失败", error);
       showNotice("当前状态已保存，但体验历史保存失败，可在记录区重试");
     } finally {
       setBusy(false);
-      window.setTimeout(renderHistory, 180);
-      const nextResult = pendingResult;
-      pendingResult = null;
-      if (nextResult && liveStatus === (nextResult === "completed" ? "已完成" : "弃置")) {
-        void syncEndedExperience(nextResult);
+      if (!scope.isDisposed()) {
+        scope.setTimeout(renderHistory, 180);
+        const nextResult = pendingResult;
+        pendingResult = null;
+        if (nextResult && liveStatus === (nextResult === "completed" ? "已完成" : "弃置")) {
+          void syncEndedExperience(nextResult);
+        }
+      } else {
+        pendingResult = null;
       }
     }
   };
 
   callout.addEventListener("media-progress-status-saved", event => {
-    if (event.detail?.status !== "已完成") return;
+    if (scope.isDisposed() || event.detail?.status !== "已完成") return;
     statusRevision += 1;
     liveStatus = "已完成";
     if (event.detail?.alreadyFinalized) {
-      window.setTimeout(renderHistory, 160);
+      scope.setTimeout(renderHistory, 160);
       return;
     }
     void syncEndedExperience("completed");
   });
 
   callout.addEventListener("media-experience-reopened", () => {
+    if (scope.isDisposed()) return;
     statusRevision += 1;
     liveStatus = "进行中";
-    window.setTimeout(renderHistory, 160);
+    scope.setTimeout(renderHistory, 160);
   });
 
   const attachStatusSync = () => {
@@ -2389,7 +2468,7 @@ const mountExperienceHistory = note => {
       Array.from(select.options || []).some(option => option.value === "已完成"));
     if (!statusSelect || statusSelect.dataset.mediaExperienceSync === "true") return false;
     statusSelect.dataset.mediaExperienceSync = "true";
-    statusSelect.addEventListener("change", async () => {
+    scope.addDomListener(statusSelect, "change", async () => {
       const previousStatus = liveStatus;
       const nextStatus = statusSelect.value;
       statusRevision += 1;
@@ -2407,8 +2486,8 @@ const mountExperienceHistory = note => {
       }
       if (previousStatus !== "已完成" && previousStatus !== "弃置") return;
       try {
-        await new Promise(resolve => window.setTimeout(resolve, 360));
-        if (requestedRevision !== statusRevision || liveStatus !== nextStatus) return;
+        if (!await waitScoped(360)) return;
+        if (scope.isDisposed() || requestedRevision !== statusRevision || liveStatus !== nextStatus) return;
         await writeFrontmatter(frontmatter => {
           if (experienceIndexFrom(frontmatter.experience_index) !== requestedIndex
             || String(frontmatter.status || "") !== nextStatus) {
@@ -2416,11 +2495,12 @@ const mountExperienceHistory = note => {
           }
           if (previousStatus === "已完成") frontmatter.finished_at = null;
         });
+        if (scope.isDisposed()) return;
         if (previousStatus === "已完成") liveFinishedAt = "";
         await withdrawExperienceSnapshot(requestedIndex);
-        callout.dispatchEvent(new CustomEvent("media-experience-reopened"));
+        if (!scope.isDisposed()) callout.dispatchEvent(new CustomEvent("media-experience-reopened"));
       } catch (error) {
-        if (error.message === "STALE_EXPERIENCE_ACTION") return;
+        if (error.message === "STALE_EXPERIENCE_ACTION" || scope.isDisposed()) return;
         console.error("撤销当前体验快照失败", error);
         showNotice("重新打开当前记录失败，请稍后重试");
       }
@@ -2429,10 +2509,11 @@ const mountExperienceHistory = note => {
   };
 
   renderHistory();
-  if (!attachStatusSync()) window.setTimeout(attachStatusSync, 180);
+  if (!attachStatusSync()) scope.setTimeout(attachStatusSync, 180);
 };
 
 const mountInteractiveControls = () => {
+  if (scope.isDisposed()) return;
   const note = dv.container.closest(".media-library-note");
   if (!note) return;
   note.querySelectorAll(".media-rating-control:not(.is-ready)").forEach(mountRating);
@@ -2441,5 +2522,5 @@ const mountInteractiveControls = () => {
   mountExperienceHistory(note);
 };
 
-window.requestAnimationFrame(() => window.requestAnimationFrame(mountInteractiveControls));
-window.setTimeout(mountInteractiveControls, 120);
+scope.requestAnimationFrame(() => scope.requestAnimationFrame(mountInteractiveControls));
+scope.setTimeout(mountInteractiveControls, 120);

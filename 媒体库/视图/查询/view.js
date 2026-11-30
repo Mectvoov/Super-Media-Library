@@ -1,5 +1,5 @@
 // Shared, read-only search rules for the full search and category pages.
-if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 5) {
+if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 6) {
   const scrollBindings = new WeakMap();
   const toArray = value => {
     if (!value) return [];
@@ -127,52 +127,79 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 5) {
       console.warn("无法保存媒体库筛选状态", error);
     }
   };
-  const bindScroll = (container, state, persist) => {
+  const bindScroll = (container, state, persist, scope = null) => {
     const host = container.closest(".markdown-preview-view, .cm-scroller");
-    if (!host) return;
+    if (!host) return () => {};
     const previous = scrollBindings.get(host);
-    if (previous) host.removeEventListener("scroll", previous);
+    if (previous) {
+      if (typeof previous === "function") previous();
+      else host.removeEventListener("scroll", previous);
+    }
     // Obsidian can emit a scroll while the new Dataview content is laying out.
     // Do not save that intermediate position over the position we are restoring.
     const savedTop = Math.max(0, Number(state.scrollTop) || 0);
     let restoring = true;
+    let disposed = false;
+    let restoreTimer = null;
+    const win = container.ownerDocument?.defaultView || window;
     const onScroll = () => {
-      if (!container.isConnected) {
-        host.removeEventListener("scroll", onScroll);
-        if (scrollBindings.get(host) === onScroll) scrollBindings.delete(host);
+      if (disposed || scope?.isDisposed?.() || !container.isConnected) {
+        unbind();
         return;
       }
       if (restoring || state.scrollTop === host.scrollTop) return;
       state.scrollTop = host.scrollTop;
       persist();
     };
+    const unbind = () => {
+      if (disposed) return;
+      disposed = true;
+      host.removeEventListener("scroll", onScroll);
+      if (restoreTimer !== null) {
+        if (scope?.clearTimeout) scope.clearTimeout(restoreTimer);
+        else win.clearTimeout(restoreTimer);
+        restoreTimer = null;
+      }
+      if (scrollBindings.get(host) === unbind) scrollBindings.delete(host);
+    };
     host.addEventListener("scroll", onScroll, { passive: true });
-    scrollBindings.set(host, onScroll);
-    window.setTimeout(() => {
-      if (container.isConnected && scrollBindings.get(host) === onScroll) {
+    scrollBindings.set(host, unbind);
+    const scheduleRestore = scope?.setTimeout
+      ? fn => scope.setTimeout(fn, 80)
+      : fn => win.setTimeout(fn, 80);
+    restoreTimer = scheduleRestore(() => {
+      restoreTimer = null;
+      if (!disposed && !scope?.isDisposed?.() && container.isConnected && scrollBindings.get(host) === unbind) {
         host.scrollTop = savedTop;
       }
       restoring = false;
-    }, 80);
+    });
+    if (scope?.addCleanup) scope.addCleanup(unbind, "query:scroll");
+    return unbind;
   };
   // Let bursts of keystrokes settle while filters and explicit reset stay immediate.
-  const createRenderQueue = (root, render) => {
-    const win = root.ownerDocument.defaultView || window;
-    let timer;
+  const createRenderQueue = (root, render, scope = null) => {
+    const win = root.ownerDocument?.defaultView || window;
+    let timer = null;
     const cancel = () => {
-      win.clearTimeout(timer);
-      timer = undefined;
+      if (timer === null) return;
+      if (scope?.clearTimeout) scope.clearTimeout(timer);
+      else win.clearTimeout(timer);
+      timer = null;
     };
+    if (scope?.addCleanup) scope.addCleanup(cancel, "query:render-queue");
     return {
       cancel,
       schedule() {
+        if (scope?.isDisposed?.()) return;
         cancel();
-        timer = win.setTimeout(() => {
-          timer = undefined;
-          if (root.isConnected) render();
-        }, 120);
+        const run = () => {
+          timer = null;
+          if (!scope?.isDisposed?.() && root.isConnected) render();
+        };
+        timer = scope?.setTimeout ? scope.setTimeout(run, 120) : win.setTimeout(run, 120);
       },
     };
   };
-  window.__mediaLibraryQuery = { version: 5, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
+  window.__mediaLibraryQuery = { version: 6, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
 }

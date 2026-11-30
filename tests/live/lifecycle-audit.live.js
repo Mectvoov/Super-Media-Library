@@ -179,6 +179,9 @@ await dv.view("媒体库/视图/合集页")
     await waitFor(() => leafS1.view?.containerEl?.querySelector(".markdown-preview-view .media-work-gallery")
       && leafS2.view?.containerEl?.querySelector(".markdown-preview-view .media-work-gallery"), 10000);
     await sleep(120);
+    const splitGroup = window.__mediaLibraryGalleryWatchers?.get(workPaths[2]);
+    const splitWatcherCount = window.__mediaLibraryGalleryWatchers?.size || 0;
+    const splitSubscriberCount = splitGroup?.subscribers?.size || 0;
     const splitModifyDelta = countVault("modify") - before.vaultModify;
     leafS1.detach();
     await sleep(120);
@@ -195,7 +198,7 @@ await dv.view("媒体库/视图/合集页")
       registry: regStats()
     };
 
-    results.during = { ...duringPeak, collectionMb: duringCollectionMb, splitModifyDelta, afterPane1CloseWatcherAlive };
+    results.during = { ...duringPeak, collectionMb: duringCollectionMb, splitWatcherCount, splitSubscriberCount, splitModifyDelta, afterPane1CloseWatcherAlive };
     results.after = after;
     results.deltas = {
       galleryWatchers: after.galleryWatchers - before.galleryWatchers,
@@ -210,7 +213,7 @@ await dv.view("媒体库/视图/合集页")
       D10_modifyListenersReturnedToBaseline: results.deltas.vaultModify === 0,
       D10_noObsoleteRenameKey: retainedAfterRename === false,
       D10_noObsoleteDeleteKey: retainedAfterDelete === false,
-      D10_splitPaneSharedModify: splitModifyDelta <= 1,
+      D10_splitPaneSharedWatcher: splitWatcherCount === 1 && splitSubscriberCount >= 2 && splitModifyDelta <= 3,
       D10_splitPaneSurvivesClosingOne: afterPane1CloseWatcherAlive === true,
       D11_metaBindReturnedToBaseline: results.deltas.metaBindMountables === 0,
       registryReturnedToBaseline: results.deltas.registryScopes === null || results.deltas.registryScopes === 0

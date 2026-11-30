@@ -1,7 +1,9 @@
 await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/关系");
 
 const domain = window.__mediaLibraryDomain;
+const lifecycle = window.__mediaLibraryLifecycle;
 const relationService = window.__mediaLibraryRelations;
 const page = dv.current();
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
@@ -10,6 +12,15 @@ const typeLabels = Object.fromEntries((typeController?.getTypes() || []).map(typ
 if (!page || page.note_type !== "media") {
   return;
 }
+
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = lifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "work-relations",
+  win: viewWin
+});
 
 const toArray = value => {
   if (!value) return [];
@@ -112,8 +123,8 @@ const currentWorkPage = () => allWorks.find(work => work.file.path === page.file
 
 const openPicker = ({ kind, options, excluded = [], onChoose }) => {
   const excludedPaths = new Set(excluded.map(linkPath));
-  const trigger = document.activeElement;
-  const overlay = document.body.createDiv({ cls: "media-work-relation-overlay modal-container" });
+  const trigger = viewDoc.activeElement;
+  const overlay = viewDoc.body.createDiv({ cls: "media-work-relation-overlay modal-container" });
   const modal = overlay.createDiv({
     cls: "media-work-relation-modal modal",
     attr: { role: "dialog", "aria-modal": "true", "aria-label": `选择${kind}` }
@@ -132,8 +143,17 @@ const openPicker = ({ kind, options, excluded = [], onChoose }) => {
   });
   const list = content.createDiv({ cls: "media-work-relation-list", attr: { role: "list" } });
 
+  let closed = false;
+  let removeKeydown = null;
+  let removeScopeCleanup = null;
   const close = () => {
-    document.removeEventListener("keydown", onKeydown);
+    if (closed) return;
+    closed = true;
+    removeKeydown?.();
+    removeKeydown = null;
+    const cancel = removeScopeCleanup;
+    removeScopeCleanup = null;
+    cancel?.();
     overlay.remove();
     if (trigger?.isConnected && typeof trigger.focus === "function") trigger.focus();
   };
@@ -153,10 +173,10 @@ const openPicker = ({ kind, options, excluded = [], onChoose }) => {
     }
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
-    if (event.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
+    if (event.shiftKey && (viewDoc.activeElement === first || !modal.contains(viewDoc.activeElement))) {
       event.preventDefault();
       last.focus();
-    } else if (!event.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) {
+    } else if (!event.shiftKey && (viewDoc.activeElement === last || !modal.contains(viewDoc.activeElement))) {
       event.preventDefault();
       first.focus();
     }
@@ -218,9 +238,10 @@ const openPicker = ({ kind, options, excluded = [], onChoose }) => {
     if (event.target === overlay) close();
   });
   search.addEventListener("input", renderOptions);
-  document.addEventListener("keydown", onKeydown);
+  removeKeydown = scope.addDomListener(viewDoc, "keydown", onKeydown);
+  removeScopeCleanup = scope.addCleanup(close, "work-relations:picker-modal");
   renderOptions();
-  window.setTimeout(() => search.focus(), 0);
+  scope.setTimeout(() => search.focus(), 0);
 };
 
 const createLinkChip = ({ host, value, kind, onRemove, inherited = false }) => {

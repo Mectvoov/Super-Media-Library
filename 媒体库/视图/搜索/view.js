@@ -1,7 +1,16 @@
 await dv.view("媒体库/视图/主题");
+await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/查询");
 
 const queryController = window.__mediaLibraryQuery;
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = window.__mediaLibraryLifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "media-search",
+  win: viewWin
+});
 
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
 const typeDefinitions = typeController?.getTypes() || [];
@@ -348,7 +357,7 @@ const renderCard = entry => {
   }
 };
 
-const refresh = queryController.createRenderQueue(root, () => render());
+const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
   refresh.cancel();
   const candidates = entries.filter(matchesNonTypeFilters);
@@ -439,5 +448,5 @@ resetButton.addEventListener("click", () => {
 });
 
 render();
-queryController.bindScroll(root, state, persistState);
-if (!state.query && state.scrollTop < 100) window.setTimeout(() => searchInput.focus(), 80);
+queryController.bindScroll(root, state, persistState, scope);
+if (!state.query && state.scrollTop < 100) scope.setTimeout(() => searchInput.focus(), 80);

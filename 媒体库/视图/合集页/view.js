@@ -1,15 +1,26 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/关系");
 await dv.view("媒体库/视图/删除");
 
 const domain = window.__mediaLibraryDomain;
+const lifecycle = window.__mediaLibraryLifecycle;
 const relationService = window.__mediaLibraryRelations;
 const page = dv.current();
 
 if (!page || page.note_type !== "media_collection") {
   return;
 }
+
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = lifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "collection-page",
+  win: viewWin
+});
 
 await dv.view("媒体库/视图/导航栏", {
   section: "library",
@@ -230,29 +241,38 @@ const localizeCollectionImagePicker = noun => {
   }
 
   if (!picker.mediaLibraryLocalizationObserver) {
-    const observer = new MutationObserver(() => localizeCollectionImagePicker(noun));
+    const observer = new MutationObserver(() => {
+      if (scope.isDisposed() || !picker.isConnected) {
+        observer.disconnect();
+        return;
+      }
+      localizeCollectionImagePicker(noun);
+    });
     observer.observe(picker, { childList: true, subtree: true });
     picker.mediaLibraryLocalizationObserver = observer;
+    scope.addObserver(observer);
   }
   return true;
 };
 
 const scheduleCollectionImagePickerLocalization = noun => {
-  requestAnimationFrame(() => localizeCollectionImagePicker(noun));
-  window.setTimeout(() => localizeCollectionImagePicker(noun), 80);
+  scope.requestAnimationFrame(() => localizeCollectionImagePicker(noun));
+  scope.setTimeout(() => localizeCollectionImagePicker(noun), 80);
 };
 
 const mountImageControl = ({ field, folder, noun, hasValue }) => {
   const control = visualControls.createDiv({ cls: "media-collection-image-control" });
   const mountHost = control.createDiv({ cls: "media-collection-image-mount" });
+  let mountable = null;
   try {
     const metaBind = app.plugins.getPlugin("obsidian-meta-bind-plugin");
     const declaration = `INPUT[imageSuggester(optionQuery("${folder}"), title(选择${noun})): ${field}]`
       .replace(": ", ":");
     const fieldType = metaBind?.api?.isInlineFieldDeclarationAndGetType(declaration);
     if (!metaBind?.api || !fieldType) throw new Error("Meta Bind API unavailable");
-    const mountable = metaBind.api.createInlineFieldOfTypeFromString(fieldType, declaration, page.file.path);
+    mountable = metaBind.api.createInlineFieldOfTypeFromString(fieldType, declaration, page.file.path);
     mountable.mount(mountHost);
+    scope.addMountable(mountable);
     mountHost.metaBindMountable = mountable;
 
     const label = hasValue ? `更换${noun}` : `选择${noun}`;
@@ -280,6 +300,7 @@ const mountImageControl = ({ field, folder, noun, hasValue }) => {
       console.error(`${noun}选择器无法直接打开：当前 Meta Bind 版本缺少图片字段接口`);
     });
   } catch (error) {
+    try { if (mountable?.isMounted?.() !== false) mountable?.unmount?.(); } catch {}
     mountHost.remove();
     control.createSpan({ cls: "media-collection-control-fallback", text: `请在属性中更换${noun}` });
     console.error(`${noun}选择器加载失败`, error);
@@ -359,10 +380,18 @@ const openManageSeriesModal = () => {
   const cancel = footerActions.createEl("button", { text: "取消", attr: { type: "button" } });
   const confirm = footerActions.createEl("button", { cls: "mod-cta", text: "保存", attr: { type: "button" } });
   let isSaving = false;
+  let closed = false;
+  let removeKeydown = null;
+  let removeScopeCleanup = null;
 
-  const closeModal = () => {
-    if (isSaving) return;
-    document.removeEventListener("keydown", handleModalKeydown);
+  const closeModal = (force = false) => {
+    if (closed || (isSaving && !force)) return;
+    closed = true;
+    removeKeydown?.();
+    removeKeydown = null;
+    const cancel = removeScopeCleanup;
+    removeScopeCleanup = null;
+    cancel?.();
     overlay.remove();
   };
   const handleModalKeydown = event => {
@@ -442,8 +471,9 @@ const openManageSeriesModal = () => {
 
   renderCandidates();
   updateSelection();
-  document.addEventListener("keydown", handleModalKeydown);
-  window.setTimeout(() => search.focus(), 0);
+  removeKeydown = scope.addDomListener(viewDoc, "keydown", handleModalKeydown);
+  removeScopeCleanup = scope.addCleanup(() => closeModal(true), "collection:manage-series-modal");
+  scope.setTimeout(() => search.focus(), 0);
 };
 
 manageSeries?.addEventListener("click", openManageSeriesModal);
@@ -504,10 +534,18 @@ const openAddWorksModal = () => {
     attr: { type: "button", disabled: "" }
   });
   let isSaving = false;
+  let closed = false;
+  let removeKeydown = null;
+  let removeScopeCleanup = null;
 
-  const closeModal = () => {
-    if (isSaving) return;
-    document.removeEventListener("keydown", handleModalKeydown);
+  const closeModal = (force = false) => {
+    if (closed || (isSaving && !force)) return;
+    closed = true;
+    removeKeydown?.();
+    removeKeydown = null;
+    const cancel = removeScopeCleanup;
+    removeScopeCleanup = null;
+    cancel?.();
     overlay.remove();
   };
   const handleModalKeydown = event => {
@@ -628,8 +666,9 @@ const openAddWorksModal = () => {
   });
 
   renderCandidates();
-  document.addEventListener("keydown", handleModalKeydown);
-  window.setTimeout(() => search.focus(), 0);
+  removeKeydown = scope.addDomListener(viewDoc, "keydown", handleModalKeydown);
+  removeScopeCleanup = scope.addCleanup(() => closeModal(true), "collection:add-works-modal");
+  scope.setTimeout(() => search.focus(), 0);
 };
 
 addWorks.addEventListener("click", openAddWorksModal);
@@ -679,10 +718,18 @@ const openManageMembersModal = () => {
     attr: { type: "button", disabled: "" }
   });
   let isSaving = false;
+  let closed = false;
+  let removeKeydown = null;
+  let removeScopeCleanup = null;
 
-  const closeModal = () => {
-    if (isSaving) return;
-    document.removeEventListener("keydown", handleModalKeydown);
+  const closeModal = (force = false) => {
+    if (closed || (isSaving && !force)) return;
+    closed = true;
+    removeKeydown?.();
+    removeKeydown = null;
+    const cancel = removeScopeCleanup;
+    removeScopeCleanup = null;
+    cancel?.();
     overlay.remove();
   };
   const handleModalKeydown = event => {
@@ -805,8 +852,9 @@ const openManageMembersModal = () => {
 
   renderMembers();
   updateSelection();
-  document.addEventListener("keydown", handleModalKeydown);
-  window.setTimeout(() => search.focus(), 0);
+  removeKeydown = scope.addDomListener(viewDoc, "keydown", handleModalKeydown);
+  removeScopeCleanup = scope.addCleanup(() => closeModal(true), "collection:manage-members-modal");
+  scope.setTimeout(() => search.focus(), 0);
 };
 
 manageMembers.addEventListener("click", openManageMembersModal);
