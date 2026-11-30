@@ -113,3 +113,14 @@ node tests/bench/obsidian-live.bench.js --renderer-modes --scale 100 --runs 9 --
 ```
 
 结果含首屏、完整挂载与实际卡片构建耗时；1000 / 5000 同时记录 `flushAll()`。10,000 仅运行离线算法基准。见 [原始样本](bench/phase-3.6-search-samples.json)。
+
+
+### 5. 年度回顾首屏复测
+
+保持一次性库在前台、启用 `media-library` 片段，不同时运行其他写库套件。每次独立生成并清理夹具：
+
+```sh
+node tests/bench/obsidian-live.bench.js --review-only --scale 1000 --runs 18 --vault sml-disposable-live-vault
+```
+
+首屏仍等待两次动画帧，从首条真实记录挂载事件接入，不依赖容易迟到的定时器轮询。保留完整挂载时间、环境、原始样本、中位和 p95。100 ms 中位目标不变；历史轮询口径与事件口径分别报告。

@@ -1,0 +1,1672 @@
+{
+  "stageProfile": [
+    {
+      "samples": [
+        {
+          "idleFrameMs": 0,
+          "profile": {
+            "entry": 12.5,
+            "dependenciesReady": 17.7,
+            "setupReady": 17.8,
+            "indexStart": 17.8,
+            "indexReady": 31.7,
+            "healthStart": 33.5,
+            "snapshotAndHealthReady": 35.4,
+            "modelAndFrameReady": 36.9,
+            "renderYearStart": 36.9,
+            "yearShellReady": 39.1,
+            "recordBatchReady": 39.7,
+            "renderYearReturn": 39.7,
+            "openResolved": 10.6,
+            "domObserved": 51.7,
+            "firstRAF": 73.7,
+            "secondRAF": 100.2,
+            "pollDetected": 119.7,
+            "priorBoundary": 270.1,
+            "hydrated": 338.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 21,
+            "dependenciesReady": 24.4,
+            "setupReady": 24.4,
+            "indexStart": 24.4,
+            "indexReady": 24.5,
+            "healthStart": 25.8,
+            "snapshotAndHealthReady": 27.2,
+            "modelAndFrameReady": 28.1,
+            "renderYearStart": 28.1,
+            "yearShellReady": 29.3,
+            "recordBatchReady": 29.9,
+            "renderYearReturn": 29.9,
+            "openResolved": 8.6,
+            "domObserved": 34.7,
+            "firstRAF": 58.3,
+            "pollDetected": 78.8,
+            "secondRAF": 84.5,
+            "priorBoundary": 109.1,
+            "hydrated": 151.2
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 11.4,
+            "dependenciesReady": 12.3,
+            "setupReady": 12.3,
+            "indexStart": 12.3,
+            "indexReady": 12.3,
+            "healthStart": 13.7,
+            "snapshotAndHealthReady": 14.7,
+            "modelAndFrameReady": 15.7,
+            "renderYearStart": 15.7,
+            "yearShellReady": 16.8,
+            "recordBatchReady": 17.4,
+            "renderYearReturn": 17.4,
+            "openResolved": 8.3,
+            "domObserved": 32.2,
+            "firstRAF": 50.8,
+            "secondRAF": 77.8,
+            "pollDetected": 97.3,
+            "priorBoundary": 122.6,
+            "hydrated": 143.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 11,
+            "dependenciesReady": 11.9,
+            "setupReady": 11.9,
+            "indexStart": 11.9,
+            "indexReady": 11.9,
+            "healthStart": 13.4,
+            "snapshotAndHealthReady": 14.4,
+            "modelAndFrameReady": 15.3,
+            "renderYearStart": 15.3,
+            "yearShellReady": 16.5,
+            "recordBatchReady": 17.1,
+            "renderYearReturn": 17.1,
+            "openResolved": 8,
+            "domObserved": 36.4,
+            "firstRAF": 55,
+            "pollDetected": 76.4,
+            "secondRAF": 82.6,
+            "priorBoundary": 106.5,
+            "hydrated": 148
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 34.5,
+            "dependenciesReady": 36.8,
+            "setupReady": 36.8,
+            "indexStart": 36.8,
+            "indexReady": 36.9,
+            "healthStart": 38.5,
+            "snapshotAndHealthReady": 40.1,
+            "modelAndFrameReady": 41.7,
+            "renderYearStart": 41.7,
+            "yearShellReady": 43.3,
+            "recordBatchReady": 43.9,
+            "renderYearReturn": 43.9,
+            "openResolved": 15.4,
+            "domObserved": 60.7,
+            "firstRAF": 83.8,
+            "pollDetected": 103.7,
+            "secondRAF": 109.5,
+            "priorBoundary": 132.4,
+            "hydrated": 177.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.57,
+          "profile": {
+            "entry": 11.3,
+            "dependenciesReady": 12.2,
+            "setupReady": 12.2,
+            "indexStart": 12.2,
+            "indexReady": 12.2,
+            "healthStart": 13.7,
+            "snapshotAndHealthReady": 15,
+            "modelAndFrameReady": 16.1,
+            "renderYearStart": 16.1,
+            "yearShellReady": 17.2,
+            "recordBatchReady": 17.7,
+            "renderYearReturn": 17.8,
+            "openResolved": 8.2,
+            "domObserved": 36.4,
+            "firstRAF": 54.1,
+            "pollDetected": 74.2,
+            "secondRAF": 80,
+            "priorBoundary": 103,
+            "hydrated": 142.2
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 11,
+            "dependenciesReady": 11.9,
+            "setupReady": 11.9,
+            "indexStart": 11.9,
+            "indexReady": 11.9,
+            "healthStart": 13.3,
+            "snapshotAndHealthReady": 14.3,
+            "modelAndFrameReady": 15.1,
+            "renderYearStart": 15.1,
+            "yearShellReady": 16.3,
+            "recordBatchReady": 16.9,
+            "renderYearReturn": 16.9,
+            "openResolved": 7.8,
+            "domObserved": 34.3,
+            "firstRAF": 52.4,
+            "secondRAF": 78.9,
+            "pollDetected": 97.8,
+            "priorBoundary": 125.3,
+            "hydrated": 147.5
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.7,
+          "profile": {
+            "entry": 11.5,
+            "dependenciesReady": 12.4,
+            "setupReady": 12.4,
+            "indexStart": 12.4,
+            "indexReady": 12.4,
+            "healthStart": 13.8,
+            "snapshotAndHealthReady": 14.8,
+            "modelAndFrameReady": 15.6,
+            "renderYearStart": 15.6,
+            "yearShellReady": 16.9,
+            "recordBatchReady": 17.6,
+            "renderYearReturn": 17.6,
+            "openResolved": 8.4,
+            "domObserved": 32.2,
+            "firstRAF": 50.5,
+            "secondRAF": 78.7,
+            "pollDetected": 97.2,
+            "priorBoundary": 121.2,
+            "hydrated": 141.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.8,
+          "profile": {
+            "entry": 11.3,
+            "dependenciesReady": 12.2,
+            "setupReady": 12.2,
+            "indexStart": 12.2,
+            "indexReady": 12.2,
+            "healthStart": 13.6,
+            "snapshotAndHealthReady": 14.8,
+            "modelAndFrameReady": 15.7,
+            "renderYearStart": 15.7,
+            "yearShellReady": 16.9,
+            "recordBatchReady": 17.6,
+            "renderYearReturn": 17.6,
+            "openResolved": 8.2,
+            "domObserved": 41.5,
+            "pollDetected": 41.7,
+            "firstRAF": 65.1,
+            "secondRAF": 91,
+            "priorBoundary": 91,
+            "hydrated": 158.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.7,
+          "profile": {
+            "entry": 57.7,
+            "dependenciesReady": 60.5,
+            "setupReady": 60.5,
+            "indexStart": 60.5,
+            "indexReady": 60.5,
+            "healthStart": 62.1,
+            "snapshotAndHealthReady": 63.7,
+            "modelAndFrameReady": 65.3,
+            "renderYearStart": 65.3,
+            "yearShellReady": 66.7,
+            "recordBatchReady": 67.4,
+            "renderYearReturn": 67.4,
+            "openResolved": 12.8,
+            "domObserved": 79.6,
+            "firstRAF": 99.2,
+            "pollDetected": 119.5,
+            "secondRAF": 125.2,
+            "priorBoundary": 147.8,
+            "hydrated": 244.5
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 0.04,
+          "profile": {
+            "entry": 12.4,
+            "dependenciesReady": 13.2,
+            "setupReady": 13.2,
+            "indexStart": 13.2,
+            "indexReady": 13.3,
+            "healthStart": 14.8,
+            "snapshotAndHealthReady": 16.3,
+            "modelAndFrameReady": 17.3,
+            "renderYearStart": 17.3,
+            "yearShellReady": 18.4,
+            "recordBatchReady": 19,
+            "renderYearReturn": 19,
+            "openResolved": 10.8,
+            "domObserved": 34.8,
+            "pollDetected": 37.1,
+            "firstRAF": 55.2,
+            "secondRAF": 81.5,
+            "priorBoundary": 81.5,
+            "hydrated": 190
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 11.4,
+            "dependenciesReady": 12.3,
+            "setupReady": 12.3,
+            "indexStart": 12.3,
+            "indexReady": 12.3,
+            "healthStart": 13.7,
+            "snapshotAndHealthReady": 14.8,
+            "modelAndFrameReady": 15.6,
+            "renderYearStart": 15.6,
+            "yearShellReady": 16.8,
+            "recordBatchReady": 17.5,
+            "renderYearReturn": 17.5,
+            "openResolved": 8.1,
+            "domObserved": 35.4,
+            "firstRAF": 53.4,
+            "pollDetected": 74.3,
+            "secondRAF": 80.1,
+            "priorBoundary": 107.3,
+            "hydrated": 150.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 0,
+          "profile": {
+            "entry": 12.1,
+            "dependenciesReady": 12.9,
+            "setupReady": 12.9,
+            "indexStart": 12.9,
+            "indexReady": 12.9,
+            "healthStart": 14.4,
+            "snapshotAndHealthReady": 15.5,
+            "modelAndFrameReady": 16.4,
+            "renderYearStart": 16.4,
+            "yearShellReady": 17.5,
+            "recordBatchReady": 18.2,
+            "renderYearReturn": 18.2,
+            "openResolved": 10.4,
+            "domObserved": 39.6,
+            "firstRAF": 58.2,
+            "secondRAF": 84,
+            "pollDetected": 102.6,
+            "priorBoundary": 126.8,
+            "hydrated": 146.6
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 11.2,
+            "dependenciesReady": 11.9,
+            "setupReady": 11.9,
+            "indexStart": 11.9,
+            "indexReady": 11.9,
+            "healthStart": 13.4,
+            "snapshotAndHealthReady": 14.4,
+            "modelAndFrameReady": 15.3,
+            "renderYearStart": 15.3,
+            "yearShellReady": 16.4,
+            "recordBatchReady": 17,
+            "renderYearReturn": 17,
+            "openResolved": 8,
+            "domObserved": 35.8,
+            "firstRAF": 53.6,
+            "pollDetected": 74,
+            "secondRAF": 79.5,
+            "priorBoundary": 102.8,
+            "hydrated": 142.5
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 55.8,
+            "dependenciesReady": 57.5,
+            "setupReady": 57.6,
+            "indexStart": 57.6,
+            "indexReady": 57.6,
+            "healthStart": 59.1,
+            "snapshotAndHealthReady": 60.4,
+            "modelAndFrameReady": 61.8,
+            "renderYearStart": 61.8,
+            "yearShellReady": 63.2,
+            "recordBatchReady": 63.7,
+            "renderYearReturn": 63.7,
+            "openResolved": 21.1,
+            "domObserved": 69.6,
+            "firstRAF": 88.3,
+            "secondRAF": 114.4,
+            "pollDetected": 132.7,
+            "priorBoundary": 158.5,
+            "hydrated": 227.4
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 0,
+          "profile": {
+            "entry": 14.8,
+            "dependenciesReady": 16.4,
+            "setupReady": 16.4,
+            "indexStart": 16.4,
+            "indexReady": 16.4,
+            "healthStart": 18,
+            "snapshotAndHealthReady": 19.3,
+            "modelAndFrameReady": 20.3,
+            "renderYearStart": 20.3,
+            "yearShellReady": 21.4,
+            "recordBatchReady": 22,
+            "renderYearReturn": 22,
+            "openResolved": 8.6,
+            "domObserved": 34.6,
+            "pollDetected": 35.8,
+            "firstRAF": 55.7,
+            "secondRAF": 81.6,
+            "priorBoundary": 81.6,
+            "hydrated": 191.4
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 11.5,
+            "dependenciesReady": 12.3,
+            "setupReady": 12.3,
+            "indexStart": 12.3,
+            "indexReady": 12.3,
+            "healthStart": 13.8,
+            "snapshotAndHealthReady": 14.7,
+            "modelAndFrameReady": 15.5,
+            "renderYearStart": 15.5,
+            "yearShellReady": 16.7,
+            "recordBatchReady": 17.3,
+            "renderYearReturn": 17.3,
+            "openResolved": 8.3,
+            "domObserved": 32.1,
+            "firstRAF": 50,
+            "secondRAF": 76.3,
+            "pollDetected": 95.2,
+            "priorBoundary": 119.9,
+            "hydrated": 144.5
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 11.7,
+            "dependenciesReady": 12.6,
+            "setupReady": 12.6,
+            "indexStart": 12.6,
+            "indexReady": 12.6,
+            "healthStart": 13.9,
+            "snapshotAndHealthReady": 14.8,
+            "modelAndFrameReady": 15.7,
+            "renderYearStart": 15.7,
+            "yearShellReady": 16.9,
+            "recordBatchReady": 17.5,
+            "renderYearReturn": 17.5,
+            "openResolved": 8.5,
+            "domObserved": 31.8,
+            "firstRAF": 50.1,
+            "secondRAF": 76.7,
+            "pollDetected": 95.4,
+            "priorBoundary": 119.7,
+            "hydrated": 142.4
+          },
+          "firstYearRows": 300
+        }
+      ],
+      "actualWorkCount": 1000,
+      "windowWidth": 1024,
+      "windowHeight": 800,
+      "dpr": 2
+    },
+    {
+      "samples": [
+        {
+          "idleFrameMs": 16.71,
+          "profile": {
+            "entry": 9.1,
+            "dependenciesReady": 10.3,
+            "setupReady": 10.3,
+            "indexStart": 10.3,
+            "indexReady": 20.1,
+            "healthStart": 21.9,
+            "snapshotAndHealthReady": 23.1,
+            "modelAndFrameReady": 24.8,
+            "renderYearStart": 24.9,
+            "yearShellReady": 26.1,
+            "recordBatchReady": 26.8,
+            "renderYearReturn": 26.8,
+            "openResolved": 7.7,
+            "domObserved": 51.3,
+            "firstRAF": 68.6,
+            "pollDetected": 88.9,
+            "secondRAF": 93.3,
+            "priorBoundary": 115.8,
+            "hydrated": 158.6
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.7,
+          "profile": {
+            "entry": 20,
+            "dependenciesReady": 21.7,
+            "setupReady": 21.7,
+            "indexStart": 21.7,
+            "indexReady": 21.7,
+            "healthStart": 23.1,
+            "snapshotAndHealthReady": 24.5,
+            "modelAndFrameReady": 25.5,
+            "renderYearStart": 25.5,
+            "yearShellReady": 26.5,
+            "recordBatchReady": 27.1,
+            "renderYearReturn": 27.1,
+            "openResolved": 7.9,
+            "domObserved": 38.5,
+            "firstRAF": 56.9,
+            "pollDetected": 77.9,
+            "secondRAF": 83.6,
+            "priorBoundary": 106.1,
+            "hydrated": 149.7
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 10.1,
+            "dependenciesReady": 11.1,
+            "setupReady": 11.1,
+            "indexStart": 11.1,
+            "indexReady": 11.1,
+            "healthStart": 12.6,
+            "snapshotAndHealthReady": 13.8,
+            "modelAndFrameReady": 14.7,
+            "renderYearStart": 14.7,
+            "yearShellReady": 15.7,
+            "recordBatchReady": 16.3,
+            "renderYearReturn": 16.3,
+            "openResolved": 7.6,
+            "domObserved": 33.7,
+            "firstRAF": 53.7,
+            "secondRAF": 79.9,
+            "pollDetected": 98.7,
+            "priorBoundary": 123.4,
+            "hydrated": 143.7
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.7,
+          "profile": {
+            "entry": 10.1,
+            "dependenciesReady": 11.1,
+            "setupReady": 11.1,
+            "indexStart": 11.1,
+            "indexReady": 11.1,
+            "healthStart": 12.5,
+            "snapshotAndHealthReady": 13.5,
+            "modelAndFrameReady": 14.3,
+            "renderYearStart": 14.3,
+            "yearShellReady": 15.4,
+            "recordBatchReady": 16,
+            "renderYearReturn": 16,
+            "openResolved": 7.4,
+            "domObserved": 33.2,
+            "firstRAF": 51.5,
+            "secondRAF": 78,
+            "pollDetected": 97.1,
+            "priorBoundary": 122.6,
+            "hydrated": 143.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.57,
+          "profile": {
+            "entry": 9.9,
+            "dependenciesReady": 10.8,
+            "setupReady": 10.8,
+            "indexStart": 10.8,
+            "indexReady": 10.8,
+            "healthStart": 12.3,
+            "snapshotAndHealthReady": 13.4,
+            "modelAndFrameReady": 14.2,
+            "renderYearStart": 14.2,
+            "yearShellReady": 15.4,
+            "recordBatchReady": 15.9,
+            "renderYearReturn": 15.9,
+            "openResolved": 7.4,
+            "domObserved": 35.2,
+            "firstRAF": 53.2,
+            "pollDetected": 73.8,
+            "secondRAF": 79.6,
+            "priorBoundary": 102.9,
+            "hydrated": 142.7
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.67,
+          "profile": {
+            "entry": 9.8,
+            "dependenciesReady": 10.7,
+            "setupReady": 10.7,
+            "indexStart": 10.7,
+            "indexReady": 10.7,
+            "healthStart": 12.3,
+            "snapshotAndHealthReady": 13.2,
+            "modelAndFrameReady": 14.1,
+            "renderYearStart": 14.1,
+            "yearShellReady": 15.2,
+            "recordBatchReady": 15.7,
+            "renderYearReturn": 15.7,
+            "openResolved": 7.2,
+            "domObserved": 33,
+            "firstRAF": 51,
+            "secondRAF": 76.6,
+            "pollDetected": 95.2,
+            "priorBoundary": 119.2,
+            "hydrated": 146.3
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.54,
+          "profile": {
+            "entry": 26.6,
+            "dependenciesReady": 28.3,
+            "setupReady": 28.3,
+            "indexStart": 28.3,
+            "indexReady": 28.3,
+            "healthStart": 29.9,
+            "snapshotAndHealthReady": 31.3,
+            "modelAndFrameReady": 32.7,
+            "renderYearStart": 32.7,
+            "yearShellReady": 33.9,
+            "recordBatchReady": 34.6,
+            "renderYearReturn": 34.6,
+            "openResolved": 13.9,
+            "domObserved": 45.1,
+            "firstRAF": 62.7,
+            "secondRAF": 91.3,
+            "pollDetected": 109.8,
+            "priorBoundary": 133.7,
+            "hydrated": 155.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 10.1,
+            "dependenciesReady": 11,
+            "setupReady": 11.1,
+            "indexStart": 11.1,
+            "indexReady": 11.1,
+            "healthStart": 12.7,
+            "snapshotAndHealthReady": 14,
+            "modelAndFrameReady": 14.9,
+            "renderYearStart": 14.9,
+            "yearShellReady": 16.1,
+            "recordBatchReady": 16.7,
+            "renderYearReturn": 16.7,
+            "openResolved": 7.5,
+            "domObserved": 35.9,
+            "firstRAF": 53.6,
+            "pollDetected": 74,
+            "secondRAF": 79.5,
+            "priorBoundary": 102.8,
+            "hydrated": 142.4
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 10.2,
+            "dependenciesReady": 11.1,
+            "setupReady": 11.1,
+            "indexStart": 11.1,
+            "indexReady": 11.1,
+            "healthStart": 12.6,
+            "snapshotAndHealthReady": 13.6,
+            "modelAndFrameReady": 14.4,
+            "renderYearStart": 14.4,
+            "yearShellReady": 15.5,
+            "recordBatchReady": 16.1,
+            "renderYearReturn": 16.1,
+            "openResolved": 7.5,
+            "domObserved": 33.6,
+            "firstRAF": 51.8,
+            "secondRAF": 78.2,
+            "pollDetected": 97,
+            "priorBoundary": 121.3,
+            "hydrated": 145
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 10.7,
+            "dependenciesReady": 11.5,
+            "setupReady": 11.6,
+            "indexStart": 11.6,
+            "indexReady": 11.6,
+            "healthStart": 13.2,
+            "snapshotAndHealthReady": 14.2,
+            "modelAndFrameReady": 15,
+            "renderYearStart": 15,
+            "yearShellReady": 16.1,
+            "recordBatchReady": 16.8,
+            "renderYearReturn": 16.8,
+            "openResolved": 8,
+            "domObserved": 31.7,
+            "firstRAF": 50.6,
+            "secondRAF": 78.7,
+            "pollDetected": 98.8,
+            "priorBoundary": 124,
+            "hydrated": 145.7
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 10.8,
+            "dependenciesReady": 11.7,
+            "setupReady": 11.7,
+            "indexStart": 11.7,
+            "indexReady": 11.8,
+            "healthStart": 13.1,
+            "snapshotAndHealthReady": 14.1,
+            "modelAndFrameReady": 14.9,
+            "renderYearStart": 15,
+            "yearShellReady": 16.1,
+            "recordBatchReady": 16.8,
+            "renderYearReturn": 16.8,
+            "openResolved": 8.2,
+            "domObserved": 33.7,
+            "firstRAF": 52,
+            "pollDetected": 72.9,
+            "secondRAF": 79,
+            "priorBoundary": 103.1,
+            "hydrated": 146.3
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 11,
+            "dependenciesReady": 12,
+            "setupReady": 12,
+            "indexStart": 12,
+            "indexReady": 12,
+            "healthStart": 13.5,
+            "snapshotAndHealthReady": 14.5,
+            "modelAndFrameReady": 15.3,
+            "renderYearStart": 15.3,
+            "yearShellReady": 16.5,
+            "recordBatchReady": 17.2,
+            "renderYearReturn": 17.2,
+            "openResolved": 8.3,
+            "domObserved": 32.2,
+            "firstRAF": 50.9,
+            "secondRAF": 78.2,
+            "pollDetected": 97.6,
+            "priorBoundary": 122.7,
+            "hydrated": 143.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.67,
+          "profile": {
+            "entry": 10.9,
+            "dependenciesReady": 11.7,
+            "setupReady": 11.7,
+            "indexStart": 11.7,
+            "indexReady": 11.7,
+            "healthStart": 13.3,
+            "snapshotAndHealthReady": 14.3,
+            "modelAndFrameReady": 15.1,
+            "renderYearStart": 15.1,
+            "yearShellReady": 16.3,
+            "recordBatchReady": 17,
+            "renderYearReturn": 17,
+            "openResolved": 8.2,
+            "domObserved": 35.1,
+            "firstRAF": 53.9,
+            "secondRAF": 81.2,
+            "pollDetected": 101.3,
+            "priorBoundary": 126.2,
+            "hydrated": 147.2
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.54,
+          "profile": {
+            "entry": 11.3,
+            "dependenciesReady": 12.1,
+            "setupReady": 12.2,
+            "indexStart": 12.2,
+            "indexReady": 12.2,
+            "healthStart": 13.5,
+            "snapshotAndHealthReady": 14.5,
+            "modelAndFrameReady": 15.4,
+            "renderYearStart": 15.4,
+            "yearShellReady": 16.6,
+            "recordBatchReady": 17.2,
+            "renderYearReturn": 17.2,
+            "openResolved": 8.5,
+            "domObserved": 34.6,
+            "firstRAF": 53.4,
+            "pollDetected": 75.3,
+            "secondRAF": 81.7,
+            "priorBoundary": 106.3,
+            "hydrated": 150.8
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.63,
+          "profile": {
+            "entry": 53.1,
+            "dependenciesReady": 54.8,
+            "setupReady": 54.9,
+            "indexStart": 54.9,
+            "indexReady": 54.9,
+            "healthStart": 56.4,
+            "snapshotAndHealthReady": 57.8,
+            "modelAndFrameReady": 59.3,
+            "renderYearStart": 59.3,
+            "yearShellReady": 60.6,
+            "recordBatchReady": 61.2,
+            "renderYearReturn": 61.2,
+            "openResolved": 17.2,
+            "domObserved": 66.6,
+            "firstRAF": 86.1,
+            "secondRAF": 111.6,
+            "pollDetected": 130.4,
+            "priorBoundary": 156.1,
+            "hydrated": 176.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.6,
+          "profile": {
+            "entry": 10.7,
+            "dependenciesReady": 11.6,
+            "setupReady": 11.6,
+            "indexStart": 11.6,
+            "indexReady": 11.6,
+            "healthStart": 13,
+            "snapshotAndHealthReady": 14.4,
+            "modelAndFrameReady": 15.3,
+            "renderYearStart": 15.3,
+            "yearShellReady": 16.5,
+            "recordBatchReady": 17.1,
+            "renderYearReturn": 17.1,
+            "openResolved": 8,
+            "domObserved": 36.6,
+            "firstRAF": 54.6,
+            "pollDetected": 75.1,
+            "secondRAF": 80.7,
+            "priorBoundary": 104.1,
+            "hydrated": 144.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.67,
+          "profile": {
+            "entry": 10.3,
+            "dependenciesReady": 11.2,
+            "setupReady": 11.2,
+            "indexStart": 11.2,
+            "indexReady": 11.2,
+            "healthStart": 12.7,
+            "snapshotAndHealthReady": 13.6,
+            "modelAndFrameReady": 14.4,
+            "renderYearStart": 14.4,
+            "yearShellReady": 15.5,
+            "recordBatchReady": 16.1,
+            "renderYearReturn": 16.1,
+            "openResolved": 7.7,
+            "domObserved": 33.9,
+            "firstRAF": 52,
+            "secondRAF": 78.6,
+            "pollDetected": 97.3,
+            "priorBoundary": 121.7,
+            "hydrated": 145.1
+          },
+          "firstYearRows": 300
+        },
+        {
+          "idleFrameMs": 16.57,
+          "profile": {
+            "entry": 10.5,
+            "dependenciesReady": 11.3,
+            "setupReady": 11.3,
+            "indexStart": 11.3,
+            "indexReady": 11.3,
+            "healthStart": 12.9,
+            "snapshotAndHealthReady": 13.8,
+            "modelAndFrameReady": 14.6,
+            "renderYearStart": 14.6,
+            "yearShellReady": 15.7,
+            "recordBatchReady": 16.4,
+            "renderYearReturn": 16.4,
+            "openResolved": 7.9,
+            "domObserved": 34.4,
+            "firstRAF": 52.6,
+            "secondRAF": 79,
+            "pollDetected": 98,
+            "priorBoundary": 122.6,
+            "hydrated": 143.9
+          },
+          "firstYearRows": 300
+        }
+      ],
+      "actualWorkCount": 1000,
+      "windowWidth": 1024,
+      "windowHeight": 800,
+      "dpr": 2
+    }
+  ],
+  "stageSummary": {
+    "usable": [
+      120.55,
+      158.5,
+      81.5,
+      270.1
+    ],
+    "dom": [
+      34.95,
+      69.6,
+      31.7,
+      79.6
+    ],
+    "obsPaint": [
+      80.05,
+      114.4,
+      76.3,
+      125.2
+    ],
+    "preView": [
+      11.3,
+      55.8,
+      9.1,
+      57.7
+    ],
+    "dependencies": [
+      0.9,
+      3.4,
+      0.7,
+      5.2
+    ],
+    "index": [
+      0,
+      9.8,
+      0,
+      13.9
+    ],
+    "health": [
+      1.1,
+      1.6,
+      0.9,
+      1.9
+    ],
+    "model": [
+      0.9,
+      1.6,
+      0.8,
+      1.7
+    ],
+    "shell": [
+      1.2,
+      1.6,
+      1,
+      2.2
+    ],
+    "initialBatch": [
+      0.6,
+      0.7,
+      0.5,
+      0.7
+    ],
+    "mainJS": [
+      6.1,
+      17.7,
+      5.8,
+      27.2
+    ],
+    "layoutWait": [
+      45.05,
+      49.5,
+      42,
+      49.8
+    ],
+    "legacyWait": [
+      86.7,
+      92.3,
+      46.7,
+      218.4
+    ],
+    "idle": [
+      16.62,
+      16.71,
+      0,
+      16.8
+    ]
+  },
+  "review": {
+    "active-1": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 94.7,
+          "medianMs": 85.85,
+          "p95Ms": 142.1,
+          "samplesMs": [
+            94.7,
+            95.5,
+            77.7,
+            79.1,
+            113.9,
+            78.4,
+            78.4,
+            96.4,
+            92.6,
+            100.5,
+            142.1,
+            78,
+            76.2,
+            102,
+            79.1,
+            77.4,
+            107,
+            78.2
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 177.4,
+          "medianMs": 182.3,
+          "p95Ms": 263.5,
+          "samplesMs": [
+            177.4,
+            185.9,
+            167.9,
+            178.5,
+            206.3,
+            167.9,
+            167.5,
+            182.1,
+            182.9,
+            182.5,
+            263.5,
+            202.4,
+            167.1,
+            183.8,
+            167.5,
+            170.4,
+            197.7,
+            186
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 220
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    },
+    "active-2": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 92.3,
+          "medianMs": 85.85,
+          "p95Ms": 177.5,
+          "samplesMs": [
+            92.3,
+            95.2,
+            75.4,
+            177.5,
+            75.6,
+            76.3,
+            79.4,
+            99.5,
+            77,
+            143.1,
+            96.3,
+            75.6,
+            78.4,
+            99.3,
+            98.8,
+            117,
+            76.5,
+            76.4
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 183.2,
+          "medianMs": 174.95,
+          "p95Ms": 300.9,
+          "samplesMs": [
+            183.2,
+            184.8,
+            166.7,
+            300.9,
+            167.1,
+            167.6,
+            167,
+            182.1,
+            167.6,
+            283.2,
+            181.9,
+            167.1,
+            167.4,
+            183,
+            226.7,
+            215.5,
+            167.4,
+            168
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 220
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    },
+    "final-bench-1": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 103.8,
+          "medianMs": 120.25,
+          "p95Ms": 185.3,
+          "samplesMs": [
+            103.8,
+            97.1,
+            82.5,
+            80.2,
+            79.5,
+            94.1,
+            91.3,
+            92.2,
+            185.3,
+            131.2,
+            120.9,
+            134.8,
+            121.2,
+            135.6,
+            119.6,
+            139,
+            129.8,
+            134.2
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 225.3,
+          "medianMs": 220.2,
+          "p95Ms": 319.7,
+          "samplesMs": [
+            225.3,
+            188.4,
+            169.7,
+            169.1,
+            168.8,
+            183.2,
+            180.4,
+            277.2,
+            319.7,
+            221.2,
+            250.9,
+            224.3,
+            252.6,
+            218.6,
+            257,
+            249,
+            215.9,
+            219.2
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 220
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    },
+    "final-bench-2": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 91.2,
+          "medianMs": 91.5,
+          "p95Ms": 163.8,
+          "samplesMs": [
+            91.2,
+            163.8,
+            66.9,
+            78.4,
+            74.1,
+            77.1,
+            72.6,
+            79.7,
+            89.2,
+            91.8,
+            112.6,
+            114.1,
+            111.1,
+            115.5,
+            103.6,
+            79.7,
+            113,
+            162.2
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 177,
+          "medianMs": 188.85,
+          "p95Ms": 300.4,
+          "samplesMs": [
+            177,
+            289.5,
+            157.2,
+            160.3,
+            160.6,
+            160,
+            161.1,
+            159.6,
+            175.9,
+            237.8,
+            200.7,
+            203.1,
+            204.7,
+            265.6,
+            241.4,
+            79.7,
+            214.2,
+            300.4
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 0
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    },
+    "isolated-review-1": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 112.1,
+          "medianMs": 140.4,
+          "p95Ms": 179.8,
+          "samplesMs": [
+            112.1,
+            98.5,
+            95.6,
+            120,
+            94.6,
+            104,
+            103.1,
+            151.2,
+            157.2,
+            138.8,
+            141.4,
+            171.8,
+            147.1,
+            139.4,
+            144.5,
+            143.6,
+            144.7,
+            179.8
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 194.1,
+          "medianMs": 232.5,
+          "p95Ms": 319.3,
+          "samplesMs": [
+            194.1,
+            186.8,
+            183.8,
+            198.1,
+            182,
+            198.3,
+            179.1,
+            298.6,
+            288.5,
+            240.5,
+            272.6,
+            308.5,
+            234.3,
+            226.9,
+            232.4,
+            232.6,
+            236.1,
+            319.3
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 220
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    },
+    "isolated-review-2": {
+      "environment": {
+        "visible": true,
+        "width": 1024,
+        "height": 800,
+        "dpr": 2,
+        "frozenCss": true
+      },
+      "measurements": {
+        "firstUsable": {
+          "count": 18,
+          "coldMs": 103.2,
+          "medianMs": 101.15,
+          "p95Ms": 149.8,
+          "samplesMs": [
+            103.2,
+            83,
+            81.2,
+            80.9,
+            78.6,
+            81.3,
+            72.2,
+            79.7,
+            81.7,
+            99.1,
+            127.3,
+            123.7,
+            149.8,
+            111.5,
+            104.3,
+            117.7,
+            114.7,
+            104.4
+          ]
+        },
+        "completeRender": {
+          "count": 18,
+          "coldMs": 235.1,
+          "medianMs": 194.35,
+          "p95Ms": 284.3,
+          "samplesMs": [
+            235.1,
+            161.7,
+            161.4,
+            160.2,
+            161.1,
+            161.3,
+            158.8,
+            159.8,
+            167.3,
+            189.1,
+            269.3,
+            260.9,
+            284.3,
+            199.6,
+            251.8,
+            267.5,
+            201.4,
+            255.3
+          ]
+        },
+        "firstDomNodes": 5262,
+        "finalDomNodes": 8286,
+        "images": {
+          "total": 760,
+          "lazy": 760,
+          "asyncDecode": 760,
+          "complete": 220
+        },
+        "firstUsableBoundary": "observer-first-record + 2 rAF"
+      }
+    }
+  },
+  "mixed": {
+    "baseline": {
+      "galleryWatchers": 0,
+      "indexActiveVaults": 1,
+      "vaultModify": 7,
+      "vaultRename": 14,
+      "vaultDelete": 11,
+      "metaBindMountables": 0,
+      "registry": {
+        "version": 1,
+        "activeScopes": 2,
+        "activeDisposers": 8,
+        "activeTimers": 0,
+        "activeIntervals": 0,
+        "activeRafs": 0,
+        "activeObservers": 0,
+        "activeMountables": 0,
+        "activeEventRefs": 2,
+        "byViewId": {
+          "media-search": 2
+        }
+      },
+      "heapUsedMB": 75.72
+    },
+    "cycles": {
+      "10": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 7,
+        "vaultRename": 14,
+        "vaultDelete": 11,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 8,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 2,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 58.27
+      },
+      "50": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 7,
+        "vaultRename": 14,
+        "vaultDelete": 11,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 1,
+          "activeDisposers": 4,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 1,
+          "byViewId": {
+            "media-search": 1
+          }
+        },
+        "heapUsedMB": 78.38
+      },
+      "100": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 7,
+        "vaultRename": 14,
+        "vaultDelete": 11,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 1,
+          "activeDisposers": 4,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 1,
+          "byViewId": {
+            "media-search": 1
+          }
+        },
+        "heapUsedMB": 90.35
+      }
+    },
+    "scenario": {
+      "samples": [
+        {
+          "round": 1,
+          "exactSteps": 2,
+          "historyCount": 1,
+          "state": "reopened",
+          "indexCurrent": true
+        },
+        {
+          "round": 2,
+          "exactSteps": 2,
+          "historyCount": 1,
+          "state": "reopened",
+          "indexCurrent": true
+        },
+        {
+          "round": 3,
+          "exactSteps": 2,
+          "historyCount": 1,
+          "state": "reopened",
+          "indexCurrent": true
+        },
+        {
+          "round": 4,
+          "exactSteps": 2,
+          "historyCount": 1,
+          "state": "reopened",
+          "indexCurrent": true
+        },
+        {
+          "round": 5,
+          "exactSteps": 2,
+          "historyCount": 1,
+          "state": "reopened",
+          "indexCurrent": true
+        }
+      ],
+      "origin": 1796025540741.6,
+      "durationMs": 4558,
+      "after": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 7,
+        "vaultRename": 14,
+        "vaultDelete": 11,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 8,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 2,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 106.78
+      }
+    },
+    "import": {
+      "pass": true,
+      "hadSession": true,
+      "hadNoEarlyListener": true,
+      "rejectCalled": true,
+      "clearedAfterFail": true,
+      "handleRestored": true
+    },
+    "modalOpened": true,
+    "final": {
+      "galleryWatchers": 0,
+      "indexActiveVaults": 1,
+      "vaultModify": 7,
+      "vaultRename": 14,
+      "vaultDelete": 11,
+      "metaBindMountables": 0,
+      "registry": {
+        "version": 1,
+        "activeScopes": 2,
+        "activeDisposers": 8,
+        "activeTimers": 0,
+        "activeIntervals": 0,
+        "activeRafs": 0,
+        "activeObservers": 0,
+        "activeMountables": 0,
+        "activeEventRefs": 2,
+        "byViewId": {
+          "media-search": 2
+        }
+      },
+      "heapUsedMB": 106.78
+    },
+    "checks": {
+      "watchersAtBaseline": true,
+      "vaultModifyAtBaseline": true,
+      "vaultRenameAtBaseline": true,
+      "vaultDeleteAtBaseline": true,
+      "indexSubscriptionsBoundedO1": true,
+      "metaBindAtBaseline": true,
+      "registryScopesAtBaseline": true,
+      "registryObserversZero": true,
+      "registryTimersZero": true,
+      "noResidualOverlays": true,
+      "acceptedCompletionCommittedStatus": true,
+      "acceptedCompletionFilledProgress": true,
+      "acceptedCompletionRecordedFinishedAt": true,
+      "acceptedCompletionCreatedHistory": true,
+      "pendingTransitionsZero": true,
+      "noObsoleteRenameKey": true,
+      "mixedTransactionsAndIndex": true,
+      "mixedPopoutOpened": true,
+      "mixedModalOpened": true
+    },
+    "cleanup": {
+      "attempted": 7,
+      "deleted": 7,
+      "failed": [],
+      "remainingPaths": [],
+      "remaining": 0
+    }
+  },
+  "preFixSearch": {
+    "wanted": "已完成",
+    "expectedVisible": true,
+    "sourceStatus": "已完成",
+    "indexStatus": "已完成",
+    "indexTitle": "SML-TEST-STRESS-1796025211323-MIXED-1",
+    "shownTitles": [],
+    "stateFilter": "已完成",
+    "searchText": "SML-TEST-STRESS-1796025211323-MIXED-1",
+    "previewConnected": true,
+    "visibility": "visible"
+  }
+}
