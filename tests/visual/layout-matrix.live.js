@@ -19,7 +19,7 @@ const args = parseCliArgs();
 const vaultName = resolveVaultName();
 const vaultInfo = resolveObsidianVault(vaultName, {
   expectedPath: args["vault-path"] || null,
-  requireDisposable: false
+  requireDisposable: true
 });
 const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
@@ -34,12 +34,29 @@ const js = `(async () => {
   const out = [];
   const named = ['全部作品','搜索','电影','电视剧','动漫','图书','游戏','短剧','纪录片','综艺','音乐','合集索引','待体验','暂停中','回顾','设置','数据健康'];
   const id = "SML-TEST-VIS-" + Date.now();
-  const created = [];
   const boxes = (node, sel) => [...node.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);
   const rect = e => e.getBoundingClientRect();
   const rnd = x => Math.round(x * 10) / 10;
+  const measureRules = document.createElement("style");
+  measureRules.textContent = '.media-work-hero[data-sml-measure-content]::before { content: none !important; }';
+  const rawInner = el => el.scrollWidth - el.clientWidth;
+  const contentInner = el => {
+    if (!el.matches(".media-work-hero")) return rawInner(el);
+    const backdrop = getComputedStyle(el, "::before");
+    // Only isolate the known, absolutely positioned negative-inset atmosphere.
+    // Keep the original outer-box check and measure every real descendant.
+    if (getComputedStyle(el).overflowX !== "hidden" || backdrop.display === "none"
+      || backdrop.content === "none" || backdrop.position !== "absolute"
+      || !(Number(backdrop.zIndex) < 0) || !(parseFloat(backdrop.right) < 0)) return rawInner(el);
+    el.setAttribute("data-sml-measure-content", "");
+    try { return rawInner(el); }
+    finally { el.removeAttribute("data-sml-measure-content"); }
+  };
+  const report = {};
 
   try {
+    if (!app.customCss.enabledSnippets.has("media-library")) throw new Error("media-library snippet must be active");
+    document.head.append(measureRules);
     const sampleWork = await tracker.createFile("媒体库/作品/" + id + ".md", [
       "---", "note_type: media", "media_type: tv", "media_format: series",
       "title: " + JSON.stringify(id + "-视觉测试剧"), "status: 进行中",
@@ -57,12 +74,15 @@ const js = `(async () => {
 
     const selectors = ".media-library-nav-row,.media-library-secondary-nav,.media-review-overview,.media-review-months,.media-review-investment,.media-review-record,.media-category-page,.media-search-app,.media-home-dashboard,.media-home-active-item,.media-collection-layout,.media-collection-member,.media-library-settings,.media-review-filters,.media-work-hero";
     let totalIssues = 0;
+    let realOverflowDetected = false;
 
     for (const f of targets) {
       await l.openFile(f, { state: { mode: "preview" } });
       w.setActiveLeaf(l, { focus: true });
       const page = l.containerEl.querySelector(".markdown-preview-view");
-      for (let i = 0; i < 35 && !page?.querySelector(".media-library-nav-shell,.media-work-hero,.dataview-error"); i++) await sleep(35);
+      const ready = f === sampleWork ? ".media-work-hero" : ".media-library-nav-shell nav,.dataview-error";
+      for (let i = 0; i < 80 && !page?.querySelector(ready); i++) await sleep(35);
+      if (!page?.querySelector(ready)) throw new Error("Layout fixture did not render: " + f.path);
       const host = page?.querySelector(".markdown-preview-sizer");
       if (!host) continue;
       const issues = {};
@@ -74,8 +94,17 @@ const js = `(async () => {
           const measured = rect(host), found = [];
           for (const e of boxes(page, selectors)) {
             const b = rect(e), outward = Math.max(b.right - measured.right, measured.left - b.left);
-            const inner = e.scrollWidth - e.clientWidth;
+            const inner = contentInner(e);
             if (outward > 2 || inner > 3) found.push([e.classList[0], rnd(outward), inner]);
+            if (!realOverflowDetected && e.matches(".media-work-hero")) {
+              // Negative control: the neutralized pseudo-element must not mask real content overflow.
+              const over = document.createElement("button");
+              over.textContent = "Layout sentinel";
+              Object.assign(over.style, { position: "absolute", left: "100%", minWidth: "40px", top: "0" });
+              e.append(over);
+              try { realOverflowDetected = contentInner(e) >= 40; }
+              finally { over.remove(); }
+            }
           }
           if (found.length) { issues[mode + width] = found; totalIssues += found.length; }
         }
@@ -83,16 +112,20 @@ const js = `(async () => {
       for (const k of ["width", "min-width", "max-width", "padding-inline"]) host.style.removeProperty(k);
       out.push({ path: f.path, issueCount: Object.keys(issues).length, issues });
     }
-    return JSON.stringify({ checkedPages: out.length, totalIssues, pagesWithIssues: out.filter(p => p.issueCount > 0) });
+    Object.assign(report, { checkedPages: out.length, totalIssues, realOverflowDetected, pagesWithIssues: out.filter(p => p.issueCount > 0) });
   } finally {
+    measureRules.remove();
     theme.setMode(oldMode);
     l.detach();
     w.setActiveLeaf(old, { focus: false });
-    await tracker.cleanup();
+    report.cleanup = await tracker.cleanup();
   }
+  return JSON.stringify(report);
 })()`;
 
 const out = evalInObsidian(vaultInfo.name, js, 120000);
 assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
+assert.equal(out.cleanup.remaining, 0);
+assert.equal(out.realOverflowDetected, true, "measurement must still detect real content overflow");
 assert.equal(out.totalIssues, 0, "Visual layout matrix must have 0 overflow issues");
