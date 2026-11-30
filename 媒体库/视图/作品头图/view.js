@@ -1,8 +1,10 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/历史");
 await dv.view("媒体库/视图/删除");
 
 const domain = window.__mediaLibraryDomain;
+const historyService = window.__mediaLibraryHistory;
 
 const page = dv.current();
 
@@ -1597,28 +1599,45 @@ const mountProgress = host => {
   completeButton.addEventListener("click", async () => {
     if (isSaving || !hasTotal || savedProgress < total || currentStatus === "已完成") return;
     const previousStatus = currentStatus;
-    let completionDate = liveFinishedAt;
-    let shouldRecordDate = false;
     setSaving(true);
     try {
-      await writeFrontmatter(frontmatter => {
-        completionDate = dateText(frontmatter.finished_at) || localToday();
-        shouldRecordDate = !dateText(frontmatter.finished_at);
-        frontmatter.experience_index = experienceIndexFrom(frontmatter.experience_index);
-        frontmatter.status = "已完成";
-        frontmatter.last_activity_at = dateText(frontmatter.last_activity_at) || completionDate;
-        if (shouldRecordDate) frontmatter.finished_at = completionDate;
+      const outcome = await historyService.completeWorkAndRecord({
+        app,
+        domain,
+        workFile: mediaFile,
+        page,
+        expectedIndex: liveExperienceIndex,
+        requireInProgress: false,
+        requireFullProgress: false,
+        typeController
       });
+      if (outcome.outcome === "already-completed") {
+        currentStatus = "已完成";
+        liveFinishedAt = outcome.completionDate || liveFinishedAt;
+        if (statusControl) statusControl.value = currentStatus;
+        else statusNeedsSync = true;
+        const callout = host.closest('.callout[data-callout="media-control"]');
+        callout?.dispatchEvent(new CustomEvent("media-progress-status-saved", {
+          detail: { status: currentStatus, finishedAt: liveFinishedAt, alreadyFinalized: true }
+        }));
+        render(savedProgress);
+        return;
+      }
       currentStatus = "已完成";
-      liveFinishedAt = completionDate;
+      liveFinishedAt = outcome.completionDate;
       if (statusControl) statusControl.value = currentStatus;
       else statusNeedsSync = true;
       const callout = host.closest('.callout[data-callout="media-control"]');
       callout?.dispatchEvent(new CustomEvent("media-progress-status-saved", {
-        detail: { status: currentStatus, finishedAt: completionDate }
+        detail: { status: currentStatus, finishedAt: outcome.completionDate, alreadyFinalized: true }
       }));
       render(savedProgress);
-      showNotice(shouldRecordDate ? "已标记为已完成，并记录完成日期" : "已标记为已完成");
+      if (outcome.historyError) {
+        console.error("体验历史保存失败", outcome.historyError);
+        showNotice("当前状态已保存，但体验历史保存失败，可在记录区重试");
+      } else {
+        showNotice(outcome.shouldRecordDate ? "已标记为已完成，并记录完成日期" : "已标记为已完成");
+      }
     } catch (error) {
       console.error("完成状态保存失败", error);
       currentStatus = previousStatus;
@@ -1713,37 +1732,17 @@ const experienceFiles = () => app.vault.getMarkdownFiles().filter(file => file.p
 
 const experienceFrontmatter = file => app.metadataCache.getFileCache(file)?.frontmatter || {};
 
-const experienceBelongsToWork = (file, frontmatter) => {
-  if (frontmatter.note_type !== "media_experience") return false;
-  const target = linkTarget(frontmatter.work);
-  const resolved = target ? app.metadataCache.getFirstLinkpathDest(target, file.path) : null;
-  return resolved?.path === page.file.path || `${target}.md` === page.file.path || target === page.file.path;
-};
+const experienceBelongsToWork = (file, frontmatter) =>
+  historyService.experienceBelongsToWork(app, file, frontmatter, page.file.path);
 
 const experienceMatchesWork = (file, frontmatter, index) =>
   experienceBelongsToWork(file, frontmatter) && experienceIndexFrom(frontmatter.experience_index) === index;
 
-const findExperienceFile = index => experienceFiles().find(file =>
-  experienceMatchesWork(file, experienceFrontmatter(file), index));
-
-const ensureFolder = async folderPath => {
-  let current = "";
-  for (const part of folderPath.split("/").filter(Boolean)) {
-    current = current ? `${current}/${part}` : part;
-    if (!app.vault.getAbstractFileByPath(current)) {
-      try {
-        await app.vault.createFolder(current);
-      } catch (error) {
-        if (!app.vault.getAbstractFileByPath(current)) throw error;
-      }
-    }
-  }
-};
-
-const yamlText = value => JSON.stringify(String(value ?? ""));
+const findExperienceFile = index => historyService.findExperienceFileSync(app, page.file.path, index);
 
 const historyProgress = frontmatter => {
-  const config = progressConfigs[workFormat];
+  const format = domain.formatFor(frontmatter, typeController);
+  const config = progressConfigs[format];
   if (!config) return { value: 0, total: 0, unit: "percent" };
   const total = config.fixedTotal ?? Math.max(0, Math.round(numberFrom(frontmatter[config.totalField])));
   const value = Math.max(0, Math.round(numberFrom(frontmatter[config.field])));
@@ -1754,93 +1753,19 @@ const historyProgress = frontmatter => {
   };
 };
 
-const createExperienceContent = data => {
-  const label = experienceLabels[page.media_type]?.noun || "体验";
-  const workPath = page.file.path.replace(/\.md$/i, "");
-  const rating = numberFrom(data.experience_rating);
-  return `---\nnote_type: media_experience\nwork: ${yamlText(`[[${workPath}|${page.title || page.file.name}]]`)}\nexperience_index: ${data.experience_index}\nresult: ${data.result}\nrecord_origin: ${data.record_origin}\ndate_certainty: ${data.date_certainty}\nyear_verified: ${data.year_verified}\nverified_year: ${data.verified_year || ""}\nstarted_at: ${data.started_at || ""}\nended_at: ${data.ended_at || ""}\nprogress_value: ${data.progress_value}\nprogress_total: ${data.progress_total || ""}\nprogress_unit: ${data.progress_unit}\nexperience_rating: ${rating > 0 ? rating : "null"}\nedition: ${data.edition ? yamlText(data.edition) : ""}\nplayed_on: []\ncreated_at: ${data.created_at}\ncssclasses:\n  - media-library-page\n---\n\n# ${page.title || page.file.name} · 第 ${data.experience_index} 次${label}\n\n[[${workPath}|← 返回作品]]\n\n## 本次记录\n\n\`\`\`dataviewjs\nawait dv.view("媒体库/视图/体验记录")\n\`\`\`\n\n`;
-};
-
-const upsertExperienceSnapshot = async (frontmatter, result, options = {}) => {
-  const index = experienceIndexFrom(frontmatter.experience_index);
-  const progress = historyProgress(frontmatter);
-  let file = findExperienceFile(index);
-  const existing = file ? experienceFrontmatter(file) : {};
-  const origin = existing.record_origin || options.origin || frontmatter.current_experience_origin
-    || (Object.prototype.hasOwnProperty.call(frontmatter, "experience_index") ? "tracked" : "migrated");
-  const migrated = origin === "migrated";
-  const reopening = existing.record_state === "reopened";
-  let updateDates = !file || reopening || Boolean(options.dateChange);
-  let createdFile = false;
-  const endedAt = dateText(frontmatter.finished_at)
-    || (result === "abandoned" && (!file || reopening) ? localToday() : "");
-  const startedAt = dateText(frontmatter.started_at);
-  const verifiedYear = migrated && !reopening ? 0 : Number(endedAt.slice(0, 4));
-  const data = {
-    experience_index: index,
-    result,
-    record_origin: origin,
-    date_certainty: migrated && !reopening ? (endedAt ? "approximate" : "unknown") : (endedAt ? "exact" : "unknown"),
-    year_verified: (!migrated || reopening) && Boolean(endedAt),
-    verified_year: verifiedYear,
-    started_at: startedAt,
-    ended_at: endedAt,
-    progress_value: progress.value,
-    progress_total: progress.total,
-    progress_unit: progress.unit,
-    experience_rating: frontmatter.rating,
-    edition: frontmatter.edition,
-    created_at: localToday()
-  };
-
-  if (!file) {
-    const year = !migrated && /^\d{4}/.test(endedAt) ? endedAt.slice(0, 4) : "待确认";
-    const folder = `媒体库/记录/${year}`;
-    await ensureFolder(folder);
-    const safeName = page.file.name.replace(/[\\/:*?"<>|#\[\]]/g, "-");
-    const path = `${folder}/${safeName} · 第${index}次.md`;
-    file = app.vault.getAbstractFileByPath(path);
-    if (file) updateDates = Boolean(options.dateChange);
-    else {
-      file = await app.vault.create(path, createExperienceContent(data));
-      createdFile = true;
-    }
-  }
-
-  await domain.runFileWrite(app.vault.getName(), file.path, () => app.fileManager.processFrontMatter(file, snapshot => {
-    snapshot.note_type = "media_experience";
-    snapshot.work = `[[${page.file.path.replace(/\.md$/i, "")}|${page.title || page.file.name}]]`;
-    snapshot.experience_index = index;
-    snapshot.result = result;
-    snapshot.record_state = "ended";
-    if (!snapshot.record_origin) snapshot.record_origin = origin;
-    if (updateDates) {
-      if (options.dateChange === "started_at") {
-        snapshot.started_at = startedAt || null;
-      } else if (options.dateChange === "finished_at") {
-        snapshot.ended_at = endedAt || null;
-        snapshot.date_certainty = endedAt ? "exact" : "unknown";
-        snapshot.year_verified = Boolean(endedAt);
-        snapshot.verified_year = endedAt ? Number(endedAt.slice(0, 4)) : null;
-      } else if (createdFile || reopening) {
-        snapshot.date_certainty = data.date_certainty;
-        snapshot.year_verified = data.year_verified;
-        snapshot.verified_year = data.verified_year || null;
-        snapshot.started_at = startedAt || null;
-        snapshot.ended_at = endedAt || null;
-      }
-    }
-    snapshot.progress_value = progress.value;
-    snapshot.progress_total = progress.total || null;
-    snapshot.progress_unit = progress.unit;
-    snapshot.experience_rating = numberFrom(frontmatter.rating) > 0 ? numberFrom(frontmatter.rating) : null;
-    if (!Object.prototype.hasOwnProperty.call(snapshot, "edition")) snapshot.edition = frontmatter.edition || null;
-    if (!Array.isArray(snapshot.played_on)) snapshot.played_on = [];
-    if (!snapshot.created_at) snapshot.created_at = localToday();
-  }));
-
-  return file;
-};
+const upsertExperienceSnapshot = async (frontmatter, result, options = {}) => historyService.upsertExperienceSnapshot({
+  app,
+  domain,
+  workFile: mediaFile,
+  workPath: page.file.path,
+  workTitle: frontmatter.title || page.title || page.file.name,
+  mediaType: frontmatter.media_type || page.media_type,
+  mediaFormat: domain.formatFor(frontmatter, typeController),
+  frontmatter,
+  result,
+  options: { ...options, progress: historyProgress(frontmatter) },
+  typeController
+});
 
 const finalizeExperience = async (result, expected = {}) => {
   let data = {};
@@ -1858,7 +1783,8 @@ const finalizeExperience = async (result, expected = {}) => {
     frontmatter.experience_index = index;
     liveExperienceIndex = index;
     if (result === "completed") {
-      const config = progressConfigs[workFormat];
+      const latestFormat = domain.formatFor(frontmatter, typeController);
+      const config = progressConfigs[latestFormat];
       const total = config ? (config.fixedTotal ?? Math.max(0, Math.round(numberFrom(frontmatter[config.totalField])))) : 0;
       frontmatter.status = "已完成";
       if (total > 0) frontmatter[config.field] = total;
@@ -1876,7 +1802,7 @@ const finalizeExperience = async (result, expected = {}) => {
     }
     data = { ...frontmatter };
   });
-  return upsertExperienceSnapshot(data, result, { origin });
+  return upsertExperienceSnapshot(data, result, { origin, verifyWorkEnded: true });
 };
 
 const syncEndedSnapshot = async (options = {}) => {
@@ -1884,19 +1810,17 @@ const syncEndedSnapshot = async (options = {}) => {
   await writeFrontmatter(frontmatter => {
     data = { ...frontmatter };
   });
-  if (data.status === "已完成") return upsertExperienceSnapshot(data, "completed", options);
-  if (data.status === "弃置") return upsertExperienceSnapshot(data, "abandoned", options);
+  if (data.status === "已完成") return upsertExperienceSnapshot(data, "completed", { ...options, verifyWorkEnded: true });
+  if (data.status === "弃置") return upsertExperienceSnapshot(data, "abandoned", { ...options, verifyWorkEnded: true });
   return null;
 };
 
-const withdrawExperienceSnapshot = async index => {
-  const file = findExperienceFile(index);
-  if (!file) return false;
-  await domain.runFileWrite(app.vault.getName(), file.path, () => app.fileManager.processFrontMatter(file, snapshot => {
-    snapshot.record_state = "reopened";
-  }));
-  return true;
-};
+const withdrawExperienceSnapshot = async index => historyService.withdrawExperienceSnapshot({
+  app,
+  domain,
+  workPath: page.file.path,
+  index
+});
 
 const refreshDataview = () => {
   try {
@@ -2292,6 +2216,9 @@ const mountExperienceHistory = note => {
       let nextIndex = currentIndex + 1;
       await writeFrontmatter(frontmatter => {
         const actualIndex = experienceIndexFrom(frontmatter.experience_index);
+        if (actualIndex !== currentIndex || !["已完成", "弃置"].includes(String(frontmatter.status || ""))) {
+          throw new Error("STALE_EXPERIENCE_ACTION");
+        }
         nextIndex = actualIndex + 1;
         frontmatter.experience_index = nextIndex;
         frontmatter.current_experience_origin = "tracked";
@@ -2300,7 +2227,8 @@ const mountExperienceHistory = note => {
         frontmatter.started_at = today;
         frontmatter.finished_at = null;
         frontmatter.last_activity_at = today;
-        const config = progressConfigs[workFormat];
+        const latestFormat = domain.formatFor(frontmatter, typeController);
+        const config = progressConfigs[latestFormat];
         if (config) frontmatter[config.field] = 0;
       });
       currentIndex = nextIndex;
@@ -2360,6 +2288,10 @@ const mountExperienceHistory = note => {
     if (event.detail?.status !== "已完成") return;
     statusRevision += 1;
     liveStatus = "已完成";
+    if (event.detail?.alreadyFinalized) {
+      window.setTimeout(renderHistory, 160);
+      return;
+    }
     void syncEndedExperience("completed");
   });
 

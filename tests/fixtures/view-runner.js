@@ -321,6 +321,13 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
         sharedWindow.__mediaLibraryDomain = domain;
         return;
       }
+      if (normalized === "媒体库/视图/历史") {
+        if (!sharedWindow.__mediaLibraryHistory) {
+          const { createExperienceHistoryService } = require(path.join(REPO_ROOT, "媒体库/视图/历史/view.js"));
+          sharedWindow.__mediaLibraryHistory = createExperienceHistoryService();
+        }
+        return;
+      }
       const absJs = path.join(REPO_ROOT, `${normalized}/view.js`);
       if (!fs.existsSync(absJs)) return;
       const subCode = fs.readFileSync(absJs, "utf8");

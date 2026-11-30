@@ -1,34 +1,50 @@
 // Read-only checks. Keep findings as pointers to source notes; never repair data on render.
-if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 1) {
+if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 2) {
   const dateText = value => {
     if (!value) return "";
     if (typeof value.toFormat === "function") return value.toFormat("yyyy-MM-dd");
     return String(value).match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
   };
   const linkPath = value => String(value?.path ?? value ?? "")
-    .replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0].replace(/\.md$/i, "");
+    .replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0].split("#")[0].replace(/\.md$/i, "");
   const pathFor = page => page?.file?.path || "";
   const titleFor = page => page?.title || page?.file?.name || "未知笔记";
   const indexFor = page => Math.round(Number(page?.experience_index) || 1);
+  const sanitizeBase = name => String(name || "").replace(/[\\/:*?"<>|#\[\]]/g, "-");
+
   const inspect = (works, records) => {
     const issues = [];
     const add = (code, level, page, message) => issues.push({ code, level, path: pathFor(page), title: titleFor(page), message });
     const worksByPath = new Map(works.map(work => [pathFor(work).replace(/\.md$/i, ""), work]));
     const worksByName = new Map();
+    const duplicateWorkNames = new Set();
     for (const work of works) {
       const name = work.file?.name;
       if (!name) continue;
-      if (worksByName.has(name)) worksByName.set(name, null);
-      else worksByName.set(name, work);
+      if (worksByName.has(name)) {
+        worksByName.set(name, null);
+        duplicateWorkNames.add(name);
+      } else {
+        worksByName.set(name, work);
+      }
     }
     const recordKeys = new Map();
     const endedKeys = new Set();
     for (const record of records) {
       const rawPath = linkPath(record.work);
+      if (rawPath && !rawPath.includes("/") && duplicateWorkNames.has(rawPath)) {
+        add("ambiguous-work-link", "error", record, "关联作品使用了重名短链接，存在跨目录作品指向歧义，请改为完整路径链接。");
+        continue;
+      }
       const work = worksByPath.get(rawPath) || worksByName.get(rawPath) || null;
       if (!work) {
         add("orphan-record", "error", record, "关联作品不存在或短名称有歧义；年度回顾不会统计这条记录。");
         continue;
+      }
+      const recBase = String(record.file?.name || "");
+      const workBase = sanitizeBase(work.file?.name || "");
+      if (recBase && workBase && recBase.includes(" · 第") && !recBase.startsWith(`${workBase} · 第`) && !recBase.startsWith(`${workBase} [`)) {
+        add("filename-work-mismatch", "warning", record, `记录文件名与关联作品「${titleFor(work)}」不一致，请核对是否发生过同名覆盖或作品改名。`);
       }
       const key = `${pathFor(work)}:${indexFor(record)}`;
       if (recordKeys.has(key)) {
@@ -76,5 +92,5 @@ if (!window.__mediaLibraryHealth || window.__mediaLibraryHealth.version !== 1) {
     }
     return issues;
   };
-  window.__mediaLibraryHealth = { version: 1, inspect };
+  window.__mediaLibraryHealth = { version: 2, inspect };
 }
