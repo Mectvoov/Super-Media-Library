@@ -1,0 +1,996 @@
+{
+  "navigation": [
+    {
+      "scenario": "homepage",
+      "mode": "light",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "work-detail",
+      "mode": "light",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "collection",
+      "mode": "light",
+      "count": 1,
+      "domOrder": true,
+      "y": -111,
+      "otherWindow": false,
+      "linked": 7
+    },
+    {
+      "scenario": "search",
+      "mode": "light",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "category",
+      "mode": "light",
+      "count": 1,
+      "domOrder": true,
+      "y": -111,
+      "otherWindow": false,
+      "linked": 7
+    },
+    {
+      "scenario": "homepage",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "work-detail",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "collection",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -111,
+      "otherWindow": false,
+      "linked": 7
+    },
+    {
+      "scenario": "search",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "category",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -111,
+      "otherWindow": false,
+      "linked": 7
+    },
+    {
+      "scenario": "pre-refresh",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "post-refresh",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "split",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -147,
+      "otherWindow": false,
+      "linked": 5
+    },
+    {
+      "scenario": "popout",
+      "mode": "dark",
+      "count": 1,
+      "domOrder": true,
+      "y": -67,
+      "otherWindow": true,
+      "linked": 5
+    }
+  ],
+  "oldNavDetached": true,
+  "navigationResources": [
+    {
+      "activeScopes": 3,
+      "activeDisposers": 9,
+      "activeTimers": 0,
+      "activeObservers": 0,
+      "activeMountables": 0,
+      "activeEventRefs": 0
+    },
+    {
+      "activeScopes": 3,
+      "activeDisposers": 9,
+      "activeTimers": 0,
+      "activeObservers": 0,
+      "activeMountables": 0,
+      "activeEventRefs": 0
+    }
+  ],
+  "hero": [
+    {
+      "mode": "light",
+      "width": 320,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        696,
+        828.21875
+      ],
+      "clientWidth": 318,
+      "scrollWidth": 329,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 10.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 375,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        751,
+        836.828125
+      ],
+      "clientWidth": 373,
+      "scrollWidth": 384,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 11,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 420,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        796,
+        836.828125
+      ],
+      "clientWidth": 418,
+      "scrollWidth": 429,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 11.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 560,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        936,
+        488.140625
+      ],
+      "clientWidth": 558,
+      "scrollWidth": 570,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 12,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 12.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 768,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1144,
+        488.140625
+      ],
+      "clientWidth": 766,
+      "scrollWidth": 780,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 14,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 14,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 900,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1276,
+        601.140625
+      ],
+      "clientWidth": 898,
+      "scrollWidth": 913,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 15,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 15,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "light",
+      "width": 1200,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1576,
+        601.140625
+      ],
+      "clientWidth": 1198,
+      "scrollWidth": 1215,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 17,
+      "previewExtra": 58,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 17,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 320,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        696,
+        828.21875
+      ],
+      "clientWidth": 318,
+      "scrollWidth": 329,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 10.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 375,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        751,
+        836.828125
+      ],
+      "clientWidth": 373,
+      "scrollWidth": 384,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 11,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 420,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        217.140625,
+        796,
+        836.828125
+      ],
+      "clientWidth": 418,
+      "scrollWidth": 429,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 11,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 11.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 560,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        936,
+        488.140625
+      ],
+      "clientWidth": 558,
+      "scrollWidth": 570,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 12,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 12.5,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 768,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1144,
+        488.140625
+      ],
+      "clientWidth": 766,
+      "scrollWidth": 780,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 14,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 14,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 900,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1276,
+        601.140625
+      ],
+      "clientWidth": 898,
+      "scrollWidth": 913,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 15,
+      "previewExtra": 0,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 15,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    },
+    {
+      "mode": "dark",
+      "width": 1200,
+      "pseudo": {
+        "content": "\"\"",
+        "left": "-8px",
+        "right": "-8px",
+        "position": "absolute",
+        "z": "-3",
+        "transform": "matrix(1.015, 0, 0, 1.015, 0, 0)",
+        "pointerEvents": "auto"
+      },
+      "heroRect": [
+        376,
+        177.140625,
+        1576,
+        601.140625
+      ],
+      "clientWidth": 1198,
+      "scrollWidth": 1215,
+      "overflowX": "hidden",
+      "noBefore": 0,
+      "noAfter": 17,
+      "previewExtra": 58,
+      "textBeyondClip": [],
+      "maximumControlOverrun": 0,
+      "programmatic": 17,
+      "nativeWheel": {
+        "hero": 0,
+        "preview": 0
+      }
+    }
+  ],
+  "layout": {
+    "checkedPages": 19,
+    "totalIssues": 0,
+    "realOverflowDetected": true,
+    "pagesWithIssues": [],
+    "cleanup": {
+      "attempted": 1,
+      "deleted": 1,
+      "failed": [],
+      "remainingPaths": [],
+      "remaining": 0
+    }
+  },
+  "review": {
+    "1": {
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 103.2,
+        "medianMs": 119.7,
+        "p95Ms": 123.1,
+        "samplesMs": [
+          103.2,
+          123.1,
+          82.1,
+          123,
+          116.6,
+          119.1,
+          120.6,
+          119.7,
+          123.1
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 209.2,
+        "medianMs": 166.5,
+        "p95Ms": 209.2,
+        "samplesMs": [
+          209.2,
+          171.1,
+          166.5,
+          169,
+          158.1,
+          159.7,
+          159.4,
+          158.6,
+          175.2
+        ]
+      },
+      "firstDomNodes": 7726,
+      "finalDomNodes": 8286,
+      "images": {
+        "total": 760,
+        "lazy": 760,
+        "asyncDecode": 760,
+        "complete": 270
+      }
+    },
+    "2": {
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 104.4,
+        "medianMs": 116.5,
+        "p95Ms": 120.4,
+        "samplesMs": [
+          104.4,
+          101.3,
+          83.4,
+          119.1,
+          116.5,
+          117.6,
+          117.5,
+          83.3,
+          120.4
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 209.8,
+        "medianMs": 163.2,
+        "p95Ms": 220.6,
+        "samplesMs": [
+          209.8,
+          170.4,
+          177.3,
+          159.1,
+          159.6,
+          159.3,
+          220.6,
+          163.2,
+          159.8
+        ]
+      },
+      "firstDomNodes": 7726,
+      "finalDomNodes": 8286,
+      "images": {
+        "total": 760,
+        "lazy": 760,
+        "asyncDecode": 760,
+        "complete": 270
+      }
+    },
+    "matched-baseline": {
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 144.4,
+        "medianMs": 118,
+        "p95Ms": 157.8,
+        "samplesMs": [
+          144.4,
+          81,
+          80.4,
+          81.4,
+          104.1,
+          118,
+          118.3,
+          120.1,
+          157.8
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 185.6,
+        "medianMs": 171.3,
+        "p95Ms": 222.9,
+        "samplesMs": [
+          185.6,
+          176.3,
+          160.6,
+          175.4,
+          171.3,
+          158.3,
+          158.8,
+          159.1,
+          222.9
+        ]
+      },
+      "firstDomNodes": 7726,
+      "finalDomNodes": 8286,
+      "images": {
+        "total": 760,
+        "lazy": 760,
+        "asyncDecode": 760,
+        "complete": 270
+      }
+    },
+    "matched-candidate": {
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 140.7,
+        "medianMs": 84.3,
+        "p95Ms": 140.7,
+        "samplesMs": [
+          140.7,
+          81.1,
+          82.9,
+          117.6,
+          82.4,
+          123.7,
+          84.3,
+          118.7,
+          83.8
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 186,
+        "medianMs": 175.3,
+        "p95Ms": 186,
+        "samplesMs": [
+          186,
+          176.7,
+          175,
+          157.7,
+          175.6,
+          175.2,
+          175.3,
+          158.5,
+          176.3
+        ]
+      },
+      "firstDomNodes": 5262,
+      "finalDomNodes": 8286,
+      "images": {
+        "total": 760,
+        "lazy": 760,
+        "asyncDecode": 760,
+        "complete": 270
+      }
+    }
+  },
+  "upgrade": {
+    "baseline": {
+      "reload": {
+        "old": 1796023356655.1,
+        "new": 1796023497104.4
+      },
+      "preview": {
+        "title": "SML-UPGRADE-1796023496636",
+        "path": "媒体库/作品/SML-UPGRADE-1796023496636.md"
+      }
+    },
+    "upgrade": {
+      "reload": {
+        "old": 1796023497104.4,
+        "new": 1796023498676.3
+      },
+      "preview": {
+        "title": "SML-UPGRADE-1796023496636",
+        "path": "媒体库/作品/SML-UPGRADE-1796023496636.md"
+      }
+    },
+    "rollback": {
+      "reload": {
+        "old": 1796023498676.3,
+        "new": 1796023500231
+      },
+      "preview": {
+        "title": "SML-UPGRADE-1796023496636",
+        "path": "媒体库/作品/SML-UPGRADE-1796023496636.md"
+      }
+    },
+    "restore": {
+      "backupPath": "/private/tmp/sml-phase36-closure/synthetic-backup-SML-UPGRADE-1796023496636",
+      "files": 2,
+      "byteEquality": true
+    },
+    "restart": {
+      "reload": {
+        "old": 1796023500231,
+        "new": 1796023501801.1
+      },
+      "preview": {
+        "title": "SML-UPGRADE-1796023496636-Interrupted",
+        "path": "媒体库/作品/SML-UPGRADE-1796023496636-Interrupted.md"
+      },
+      "recovery": {
+        "path": "媒体库/记录/2019/SML-UPGRADE-1796023496636-Interrupted · 第1次.md",
+        "count": 1,
+        "bodyAndYamlValuesEqual": true,
+        "byteNormalization": true
+      }
+    },
+    "cleanup": {
+      "remaining": []
+    }
+  },
+  "lifecycle": {
+    "baseline": {
+      "galleryWatchers": 0,
+      "indexActiveVaults": 1,
+      "vaultModify": 8,
+      "vaultRename": 15,
+      "vaultDelete": 12,
+      "metaBindMountables": 0,
+      "registry": {
+        "version": 1,
+        "activeScopes": 2,
+        "activeDisposers": 6,
+        "activeTimers": 0,
+        "activeIntervals": 0,
+        "activeRafs": 0,
+        "activeObservers": 0,
+        "activeMountables": 0,
+        "activeEventRefs": 0,
+        "byViewId": {
+          "media-search": 2
+        }
+      },
+      "heapUsedMB": 75.99
+    },
+    "checkpoints": {
+      "10": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 8,
+        "vaultRename": 15,
+        "vaultDelete": 12,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 6,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 0,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 62.49
+      },
+      "50": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 8,
+        "vaultRename": 15,
+        "vaultDelete": 12,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 6,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 0,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 90.68
+      },
+      "100": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 8,
+        "vaultRename": 15,
+        "vaultDelete": 12,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 6,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 0,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 106.65
+      }
+    },
+    "final": {
+      "galleryWatchers": 0,
+      "indexActiveVaults": 1,
+      "vaultModify": 8,
+      "vaultRename": 15,
+      "vaultDelete": 12,
+      "metaBindMountables": 0,
+      "registry": {
+        "version": 1,
+        "activeScopes": 2,
+        "activeDisposers": 6,
+        "activeTimers": 0,
+        "activeIntervals": 0,
+        "activeRafs": 0,
+        "activeObservers": 0,
+        "activeMountables": 0,
+        "activeEventRefs": 0,
+        "byViewId": {
+          "media-search": 2
+        }
+      },
+      "heapUsedMB": 99.89
+    }
+  },
+  "mixed": {
+    "passed": false,
+    "scenario": {
+      "samples": [],
+      "durationMs": 8441,
+      "after": {
+        "galleryWatchers": 0,
+        "indexActiveVaults": 1,
+        "vaultModify": 7,
+        "vaultRename": 14,
+        "vaultDelete": 11,
+        "metaBindMountables": 0,
+        "registry": {
+          "version": 1,
+          "activeScopes": 2,
+          "activeDisposers": 6,
+          "activeTimers": 0,
+          "activeIntervals": 0,
+          "activeRafs": 0,
+          "activeObservers": 0,
+          "activeMountables": 0,
+          "activeEventRefs": 0,
+          "byViewId": {
+            "media-search": 2
+          }
+        },
+        "heapUsedMB": 75.26
+      }
+    },
+    "error": "Error: Mixed soak: collection picker button"
+  }
+}
