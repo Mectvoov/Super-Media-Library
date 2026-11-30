@@ -1,10 +1,12 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
 await dv.view("媒体库/视图/历史");
+await dv.view("媒体库/视图/进度");
 await dv.view("媒体库/视图/删除");
 
 const domain = window.__mediaLibraryDomain;
 const historyService = window.__mediaLibraryHistory;
+const progressService = window.__mediaLibraryProgress;
 
 const page = dv.current();
 
@@ -1334,24 +1336,34 @@ const mountRating = host => {
     personalNumber.setText(next > 0 ? String(next) : "—");
     setSaving(true);
     let workSaved = false;
+    let beforeSnap = null;
+    let afterSnap = null;
     try {
-      await writeField("rating", next > 0 ? next : null);
+      await writeFrontmatter(frontmatter => {
+        beforeSnap = { rating: domain.snapshotField(frontmatter, "rating") };
+        frontmatter.rating = next > 0 ? next : null;
+        afterSnap = { rating: domain.snapshotField(frontmatter, "rating") };
+      });
       workSaved = true;
       await syncEndedSnapshot();
       return true;
     } catch (error) {
       console.error("评分保存失败", error);
       let rollbackFailed = false;
-      if (workSaved) {
+      let rollbackConflicts = [];
+      if (workSaved && beforeSnap && afterSnap) {
         try {
-          await writeField("rating", previous > 0 ? previous : null);
+          const rb = await progressService.conditionalRollback(app, domain, mediaFile, beforeSnap, afterSnap);
+          rollbackConflicts = rb.conflicts || [];
         } catch (rollbackError) {
           rollbackFailed = true;
           console.error("评分同步失败，且作品评分回滚失败", rollbackError);
         }
       }
-      if (rollbackFailed) {
-        showNotice("作品评分已修改，但当前体验记录同步失败，请重试");
+      if (rollbackFailed || rollbackConflicts.length) {
+        showNotice(rollbackConflicts.length
+          ? "评分同步失败，但作品评分已被其他窗口修改，已保留最新值"
+          : "作品评分已修改，但当前体验记录同步失败，请重试");
         return false;
       }
       savedRating = previous;
@@ -1427,14 +1439,14 @@ const mountProgress = host => {
     return;
   }
 
-  const total = config.fixedTotal ?? Math.max(0, Math.round(numberFrom(page[config.totalField])));
-  const hasTotal = total > 0;
+  let liveTotal = config.fixedTotal ?? Math.max(0, Math.round(numberFrom(page[config.totalField])));
+  let hasTotal = liveTotal > 0;
   let savedProgress = Math.max(0, Math.round(numberFrom(page[config.field])));
-  if (hasTotal) savedProgress = Math.min(savedProgress, total);
+  if (hasTotal) savedProgress = Math.min(savedProgress, liveTotal);
   let currentStatus = page.status;
   let statusControl = null;
   let isSaving = false;
-  let pendingProgress = null;
+  let pendingCommand = null;
   let statusWasDisabled = false;
   let statusNeedsSync = false;
 
@@ -1464,11 +1476,11 @@ const mountProgress = host => {
       "aria-label": "当前进度"
     }
   });
-  if (hasTotal) input.setAttr("max", String(total));
+  if (hasTotal) input.setAttr("max", String(liveTotal));
 
   const suffix = host.createSpan({
     cls: "media-progress-suffix",
-    text: config.unit === "%" ? "%" : `/ ${hasTotal ? total : "?"} ${config.unit}`
+    text: config.unit === "%" ? "%" : `/ ${hasTotal ? liveTotal : "?"} ${config.unit}`
   });
 
   const increment = host.createEl("button", {
@@ -1492,18 +1504,28 @@ const mountProgress = host => {
       : `缺少总${config.unit === "页" ? "页数" : config.unit === "集" ? "集数" : "时长"}，暂时无法自动补满`
   });
 
-  const render = value => {
-    const current = hasTotal
-      ? clamp(Math.round(Number(value) || 0), 0, total)
-      : Math.max(0, Math.round(Number(value) || 0));
-    const percent = hasTotal ? clamp(current / total * 100, 0, 100) : 0;
+  const syncTotalMeta = (nextTotal, nextKnown) => {
+    liveTotal = nextTotal;
+    hasTotal = nextKnown;
+    if (hasTotal) input.setAttr("max", String(liveTotal));
+    else input.removeAttribute("max");
+    suffix.setText(config.unit === "%" ? "%" : `/ ${hasTotal ? liveTotal : "?"} ${config.unit}`);
+    track.classList.toggle("is-unknown", !hasTotal);
+  };
+
+  const render = (value, { clampToKnownTotal = true } = {}) => {
+    const rounded = Math.max(0, Math.round(Number(value) || 0));
+    const current = (clampToKnownTotal && hasTotal)
+      ? clamp(rounded, 0, liveTotal)
+      : rounded;
+    const percent = hasTotal ? clamp(current / liveTotal * 100, 0, 100) : 0;
     input.value = String(current);
     fill.style.width = `${percent}%`;
     output.setText(hasTotal ? `${Math.round(percent)}%` : "—");
     decrement.disabled = isSaving || current <= 0;
-    increment.disabled = isSaving || (hasTotal && current >= total);
+    increment.disabled = isSaving || (hasTotal && current >= liveTotal);
     input.disabled = isSaving;
-    const canComplete = hasTotal && current >= total && currentStatus !== "已完成";
+    const canComplete = hasTotal && current >= liveTotal && currentStatus !== "已完成";
     completeButton.hidden = !canComplete;
     completeButton.disabled = isSaving || !canComplete;
     return current;
@@ -1520,75 +1542,120 @@ const mountProgress = host => {
     render(savedProgress);
   };
 
-  const commit = async (value, options = {}) => {
+  const executeProgressCommand = async command => {
     if (isSaving) {
-      pendingProgress = value;
+      if (command.kind === "step" && pendingCommand?.kind === "step") {
+        pendingCommand = { ...command, delta: pendingCommand.delta + command.delta };
+      } else {
+        pendingCommand = command;
+      }
       return false;
     }
     const previousProgress = savedProgress;
     const previousStatus = currentStatus;
     const previousFinishedAt = liveFinishedAt;
-    const next = render(value);
-    if (next === previousProgress) return true;
-    savedProgress = next;
-    const updates = {
-      [config.field]: savedProgress,
-      experience_index: liveExperienceIndex
-    };
-    if (options.recordActivity !== false) updates.last_activity_at = localToday();
-    const shouldResume = hasTotal && savedProgress < total && currentStatus === "已完成";
-    if (shouldResume) {
-      currentStatus = "进行中";
-      updates.status = currentStatus;
-      updates.finished_at = null;
-      if (statusControl) statusControl.value = currentStatus;
+    const previousTotal = liveTotal;
+    const previousKnown = hasTotal;
+
+    if (command.kind === "absolute") {
+      const parsed = Math.max(0, Math.round(Number(command.value) || 0));
+      if (parsed === savedProgress && !command.force) return true;
+      command = { ...command, value: parsed };
     }
+
     setSaving(true);
+    let txResult = null;
     try {
-      await writeFields(updates);
-      if (shouldResume) {
+      txResult = command.kind === "step"
+        ? await progressService.stepProgress({
+            app,
+            domain,
+            workFile: mediaFile,
+            delta: command.delta,
+            expectedExperienceIndex: liveExperienceIndex,
+            expectedFormat: workFormat,
+            expectedStatus: currentStatus,
+            allowReopenFromCompleted: true,
+            recordActivity: command.options?.recordActivity !== false,
+            typeController
+          })
+        : await progressService.setProgress({
+            app,
+            domain,
+            workFile: mediaFile,
+            targetCurrent: command.value,
+            expectedExperienceIndex: liveExperienceIndex,
+            expectedFormat: workFormat,
+            expectedStatus: currentStatus,
+            allowReopenFromCompleted: true,
+            recordActivity: command.options?.recordActivity !== false,
+            typeController
+          });
+
+      syncTotalMeta(txResult.saved.total, txResult.saved.known);
+      savedProgress = txResult.saved.current;
+      currentStatus = txResult.status;
+      liveFinishedAt = txResult.finishedAt;
+      liveExperienceIndex = txResult.experienceIndex;
+      if (txResult.reopened && statusControl) statusControl.value = currentStatus;
+
+      if (txResult.reopened) {
         await withdrawExperienceSnapshot(liveExperienceIndex);
-        liveFinishedAt = "";
         const callout = host.closest('.callout[data-callout="media-control"]');
         callout?.dispatchEvent(new CustomEvent("media-experience-reopened"));
         showNotice("已重新打开当前记录，状态恢复为进行中");
-      } else if (currentStatus === "已完成" || currentStatus === "弃置") {
+      } else if (txResult.changed && (currentStatus === "已完成" || currentStatus === "弃置")) {
         await syncEndedSnapshot();
       }
       return true;
     } catch (error) {
       console.error("进度保存失败", error);
-      try {
-        await writeFields({
-          [config.field]: previousProgress,
-          status: previousStatus,
-          finished_at: previousFinishedAt || null
-        });
-      } catch (rollbackError) {
-        console.error("进度回滚失败", rollbackError);
+      const isGuardConflict = ["STALE_EXPERIENCE_INDEX", "MEDIA_FORMAT_MISMATCH", "STATUS_CONFLICT", "STALE_PROGRESS_CONFLICT"].includes(error?.code);
+      if (isGuardConflict) {
+        savedProgress = previousProgress;
+        currentStatus = previousStatus;
+        liveFinishedAt = previousFinishedAt;
+        syncTotalMeta(previousTotal, previousKnown);
+        render(previousProgress);
+        showNotice(error.userMessage || error.message || "进度状态已变更，请刷新后重试");
+        return false;
+      }
+      let rollbackConflicts = [];
+      if (txResult?.changed && txResult.beforeSnapshot && txResult.afterSnapshot) {
+        try {
+          const rb = await progressService.conditionalRollback(app, domain, mediaFile, txResult.beforeSnapshot, txResult.afterSnapshot);
+          rollbackConflicts = rb.conflicts || [];
+        } catch (rollbackError) {
+          console.error("进度回滚失败", rollbackError);
+        }
+      }
+      if (rollbackConflicts.length) {
+        showNotice("进度同步失败，但作品已被其他窗口修改，已保留最新状态");
+        return false;
       }
       savedProgress = previousProgress;
       currentStatus = previousStatus;
       liveFinishedAt = previousFinishedAt;
+      syncTotalMeta(previousTotal, previousKnown);
       render(previousProgress);
-      if (shouldResume && statusControl) statusControl.value = previousStatus;
+      if (txResult?.reopened && statusControl) statusControl.value = previousStatus;
       showNotice(`进度保存失败，已恢复为 ${previousProgress}${config.unit}`);
       return false;
     } finally {
       setSaving(false);
-      if (pendingProgress !== null) {
-        const queued = pendingProgress;
-        pendingProgress = null;
-        window.setTimeout(() => void commit(queued), 0);
+      if (pendingCommand !== null) {
+        const queued = pendingCommand;
+        pendingCommand = null;
+        window.setTimeout(() => void executeProgressCommand(queued), 0);
       }
     }
   };
 
-  decrement.addEventListener("click", () => void commit(savedProgress - config.step));
-  increment.addEventListener("click", () => void commit(savedProgress + config.step));
-  input.addEventListener("input", () => render(input.value));
-  input.addEventListener("change", () => void commit(input.value));
-  input.addEventListener("blur", () => void commit(input.value));
+  decrement.addEventListener("click", () => void executeProgressCommand({ kind: "step", delta: -config.step }));
+  increment.addEventListener("click", () => void executeProgressCommand({ kind: "step", delta: config.step }));
+  input.addEventListener("input", () => render(input.value, { clampToKnownTotal: false }));
+  input.addEventListener("change", () => void executeProgressCommand({ kind: "absolute", value: input.value }));
+  input.addEventListener("blur", () => void executeProgressCommand({ kind: "absolute", value: input.value }));
   input.addEventListener("keydown", event => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -1597,7 +1664,7 @@ const mountProgress = host => {
   });
 
   completeButton.addEventListener("click", async () => {
-    if (isSaving || !hasTotal || savedProgress < total || currentStatus === "已完成") return;
+    if (isSaving || !hasTotal || savedProgress < liveTotal || currentStatus === "已完成") return;
     const previousStatus = currentStatus;
     setSaving(true);
     try {
@@ -1670,7 +1737,7 @@ const mountProgress = host => {
         showNotice(`缺少总${config.unit === "页" ? "页数" : config.unit === "集" ? "集数" : "时长"}，无法自动补满进度`);
         return;
       }
-      window.setTimeout(() => void commit(total), 80);
+      window.setTimeout(() => void executeProgressCommand({ kind: "absolute", value: liveTotal }), 80);
     });
     return true;
   };
@@ -1680,13 +1747,15 @@ const mountProgress = host => {
   const progressCallout = host.closest('.callout[data-callout="media-control"]');
   progressCallout?.addEventListener("media-experience-started", () => {
     savedProgress = 0;
-    pendingProgress = null;
+    pendingCommand = null;
     currentStatus = "进行中";
     if (statusControl) statusControl.value = currentStatus;
     else statusNeedsSync = true;
     render(savedProgress);
   });
-  if (page.status === "已完成" && hasTotal && savedProgress < total) void commit(total, { recordActivity: false });
+  if (page.status === "已完成" && hasTotal && savedProgress < liveTotal) {
+    void executeProgressCommand({ kind: "absolute", value: liveTotal, options: { recordActivity: false } });
+  }
 };
 
 const dateLabels = {
@@ -1878,17 +1947,31 @@ const mountDateControls = note => {
       values[field] = normalized;
       input.value = normalized;
       renderClear();
+      let beforeDateSnap = null;
+      let afterDateSnap = null;
       try {
-        await writeField(field, normalized || null);
+        await writeFrontmatter(frontmatter => {
+          beforeDateSnap = { [field]: domain.snapshotField(frontmatter, field) };
+          frontmatter[field] = normalized || null;
+          afterDateSnap = { [field]: domain.snapshotField(frontmatter, field) };
+        });
         if (field === "finished_at") liveFinishedAt = normalized;
         await syncEndedSnapshot({ dateChange: field });
         return true;
       } catch (error) {
         console.error(`日期字段 ${field} 与当前记录同步失败`, error);
-        try {
-          await writeField(field, previous || null);
-        } catch (rollbackError) {
-          console.error(`日期字段 ${field} 回滚失败`, rollbackError);
+        let rollbackConflicts = [];
+        if (beforeDateSnap && afterDateSnap) {
+          try {
+            const rb = await progressService.conditionalRollback(app, domain, mediaFile, beforeDateSnap, afterDateSnap);
+            rollbackConflicts = rb.conflicts || [];
+          } catch (rollbackError) {
+            console.error(`日期字段 ${field} 回滚失败`, rollbackError);
+          }
+        }
+        if (rollbackConflicts.length) {
+          showNotice(`${labelText}同步失败，但日期已被其他窗口修改，已保留最新值`);
+          return false;
         }
         values[field] = previous;
         input.value = previous;

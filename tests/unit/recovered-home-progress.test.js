@@ -12,6 +12,7 @@ const path = require("node:path");
 const REPO_ROOT = path.resolve(__dirname, "../..");
 const { createMediaLibraryDomain } = require(path.join(REPO_ROOT, "媒体库/视图/领域/view.js"));
 const { createExperienceHistoryService } = require(path.join(REPO_ROOT, "媒体库/视图/历史/view.js"));
+const { createProgressCommandService } = require(path.join(REPO_ROOT, "媒体库/视图/进度/view.js"));
 const homeSource = fs.readFileSync(path.join(REPO_ROOT, "媒体库/首页.md"), "utf8");
 
 function extract(src, startMarker, endMarker) {
@@ -96,7 +97,8 @@ async function runHomeCase(opts) {
   const win = {
     setTimeout: fn => { timers.push(fn); return timers.length; },
     prompt: () => null,
-    __mediaLibraryHistory: createExperienceHistoryService()
+    __mediaLibraryHistory: createExperienceHistoryService(),
+    __mediaLibraryProgress: createProgressCommandService()
   };
   const ops = opts.ops || Array.from({ length: opts.paneCount || 2 }, () => "plus");
 

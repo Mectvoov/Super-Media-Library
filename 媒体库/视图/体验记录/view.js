@@ -406,8 +406,10 @@ const render = () => {
       return;
     }
 
-    const historySnapshot = {};
-    const workSnapshot = {};
+    const historyBefore = {};
+    const historyAfter = {};
+    const workBefore = {};
+    const workAfter = {};
     const workUpdates = syncWork ? {
       status: resultMeta[updates.result].workStatus,
       rating: updates.experience_rating
@@ -431,11 +433,9 @@ const render = () => {
       if (destinationFolder) await ensureFolder(destinationFolder);
       await domain.runFileWrite(app.vault.getName(), currentFile.path, () => app.fileManager.processFrontMatter(currentFile, frontmatter => {
         for (const [key, value] of Object.entries(updates)) {
-          historySnapshot[key] = {
-            exists: Object.prototype.hasOwnProperty.call(frontmatter, key),
-            value: cloneValue(frontmatter[key])
-          };
+          historyBefore[key] = domain.snapshotField(frontmatter, key);
           frontmatter[key] = cloneValue(value);
+          historyAfter[key] = domain.snapshotField(frontmatter, key);
         }
       }));
       recordSaved = true;
@@ -452,11 +452,9 @@ const render = () => {
             throw new Error("作品进度方式已改变，请刷新记录页后重试");
           }
           for (const [key, value] of Object.entries(workUpdates)) {
-            workSnapshot[key] = {
-              exists: Object.prototype.hasOwnProperty.call(frontmatter, key),
-              value: cloneValue(frontmatter[key])
-            };
+            workBefore[key] = domain.snapshotField(frontmatter, key);
             frontmatter[key] = cloneValue(value);
+            workAfter[key] = domain.snapshotField(frontmatter, key);
           }
         }));
         workSaved = true;
@@ -486,10 +484,17 @@ const render = () => {
         : "记录已保存");
     } catch (error) {
       console.error("保存体验记录失败", error);
+      const conditionalRestore = (frontmatter, beforeMap, afterMap) => {
+        for (const [key, expectedAfter] of Object.entries(afterMap)) {
+          const cur = domain.snapshotField(frontmatter, key);
+          if (cur.exists !== expectedAfter.exists || !domain.valuesEqual(cur.value, expectedAfter.value)) continue;
+          domain.restoreField(frontmatter, key, beforeMap[key]);
+        }
+      };
       if (workSaved && workFile) {
         try {
           await domain.runFileWrite(app.vault.getName(), workFile.path,
-            () => app.fileManager.processFrontMatter(workFile, frontmatter => restoreFields(frontmatter, workSnapshot)));
+            () => app.fileManager.processFrontMatter(workFile, frontmatter => conditionalRestore(frontmatter, workBefore, workAfter)));
         } catch (rollbackError) {
           console.error("作品数据回滚失败", rollbackError);
         }
@@ -497,7 +502,7 @@ const render = () => {
       if (recordSaved) {
         try {
           await domain.runFileWrite(app.vault.getName(), currentFile.path,
-            () => app.fileManager.processFrontMatter(currentFile, frontmatter => restoreFields(frontmatter, historySnapshot)));
+            () => app.fileManager.processFrontMatter(currentFile, frontmatter => conditionalRestore(frontmatter, historyBefore, historyAfter)));
         } catch (rollbackError) {
           console.error("记录数据回滚失败", rollbackError);
         }
