@@ -9,7 +9,7 @@
  * Strictly refuses to run against non-disposable vaults.
  *
  * Usage:
- *   node tests/live/lifecycle-stress.live.js --vault "<DisposableVaultName>" [--cycles 10,50,100]
+ *   node tests/live/lifecycle-stress.live.js --vault "<DisposableVaultName>" [--cycles 10,50,100] [--mixed]
  */
 const assert = require("node:assert/strict");
 const {
@@ -38,6 +38,7 @@ const js = `(async () => {
   ${buildOwnedFixtureTrackerCode()}
   const tracker = createOwnedFixtureTracker(app);
   const cyclesList = ${JSON.stringify(cyclesList)};
+  const runMixed = ${args["mixed"] === true};
   const id = "SML-TEST-STRESS-" + Date.now();
   const openedLeaves = [];
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -203,6 +204,7 @@ await dv.view("媒体库/视图/合集页")
     const relBtn = await waitFor(() => modalLeaf.view?.containerEl?.querySelector(".media-work-relation-action"), 8000);
     await waitFor(() => modalLeaf.view?.containerEl?.querySelector('.callout[data-callout="media-control"] select[data-media-experience-sync="true"]'), 8000);
     if (relBtn) relBtn.click();
+    const realModalOpened = Boolean(await waitFor(() => document.querySelector(".media-work-relation-overlay"), 3000));
     await sleep(50);
     const select = modalLeaf.view?.containerEl?.querySelector('.callout[data-callout="media-control"] select');
     if (select) {
@@ -222,6 +224,7 @@ await dv.view("媒体库/视图/合集页")
       await app.fileManager.processFrontMatter(historyW2[0], fm => { historyW2Fm = JSON.parse(JSON.stringify(fm)); });
     }
     report.scenarios.modalAndPendingDispose = {
+      realModalOpened,
       remainingOverlays: document.querySelectorAll(".media-work-relation-overlay").length,
       persistedStatus: persistedW2?.status,
       persistedEpisode: persistedW2?.current_episode,
@@ -249,6 +252,220 @@ await dv.view("媒体库/视图/合集页")
     await sleep(200);
     report.scenarios.renameDelete = { oldKeyAfterRename, after: sampleMetrics() };
 
+
+    if (runMixed) {
+      const samples = [];
+      const mixedStart = performance.now();
+      const work = works[3];
+      const ws = app.workspace;
+      const requireEventually = async (find, label) => {
+        const value = await waitFor(find, 8000);
+        if (!value) throw new Error("Mixed soak: " + label);
+        return value;
+      };
+      const values = () => app.vault.read(work);
+      const experienceFiles = () => app.vault.getMarkdownFiles()
+        .filter(f => f.path.startsWith("媒体库/记录/") && f.basename.includes(work.basename));
+      const stateIs = async (status, recordState) => {
+        const data = await values();
+        if (!data.includes("status: " + status)) return false;
+        const files = experienceFiles();
+        return files.length === 1 && (await app.vault.read(files[0])).includes("record_state: " + recordState);
+      };
+      const searchStorageKey = "media-library-search:" + app.vault.getName();
+      const oldSearchState = localStorage.getItem(searchStorageKey);
+      let mixedModal = null;
+      try {
+        for (let round = 1; round <= 5; round++) {
+          const leaves = [];
+          try {
+            const title = id + "-MIXED-" + round;
+            await app.fileManager.processFrontMatter(work, fm => { fm.current_episode = 2; fm.title = title; });
+            const detail = ws.getLeaf("tab");
+            leaves.push(detail);
+            openedLeaves.push(detail);
+            const split = ws.createLeafBySplit(detail, "vertical");
+            const search = ws.getLeaf("tab");
+            leaves.push(split, search);
+            openedLeaves.push(split, search);
+            const openPreview = async (l, file) => {
+              await l.openFile(file, { active: true, state: { mode: "preview" } });
+              if (l.view?.getMode?.() !== "preview") {
+                const state = l.getViewState();
+                await l.setViewState({ ...state, state: { ...state.state, mode: "preview" } });
+              }
+            };
+            await openPreview(detail, work);
+            await openPreview(split, work);
+
+            const root = l => l.view?.containerEl;
+            const plus = l => root(l)?.querySelectorAll(".media-progress-control button.media-progress-step")[1];
+            const first = await requireEventually(() => plus(detail), "first progress controller");
+            const second = await requireEventually(() => plus(split), "split progress controller");
+            await requireEventually(() => root(detail).querySelector(".media-work-gallery")
+              && root(split).querySelector(".media-work-gallery"), "both galleries");
+            first.click();
+            second.click();
+            await requireEventually(async () => (await values()).split(String.fromCharCode(10))
+              .some(line => line.trim() === "current_episode: 4"), "two increments persisted");
+
+            await openPreview(search, navSearch);
+            const searchRoot = () => root(search)?.querySelector(".media-search-app");
+            const searchBy = async query => {
+              const input = await requireEventually(() => searchRoot()?.querySelector(".media-search-box input"), "search box");
+              input.value = query;
+              input.dispatchEvent(new Event("input", { bubbles: true }));
+            };
+            const filter = value => {
+              const select = searchRoot().querySelector('select[aria-label="状态筛选"]');
+              select.value = value;
+              select.dispatchEvent(new Event("change", { bubbles: true }));
+            };
+            const cardFound = () => [...(searchRoot()?.querySelectorAll(".media-search-card") || [])]
+              .some(card => card.textContent.includes(title));
+            await searchBy(title);
+            filter("all");
+            const sort = searchRoot().querySelector('select[aria-label="结果排序"]');
+            sort.value = "title";
+            sort.dispatchEvent(new Event("change", { bubbles: true }));
+            await requireEventually(cardFound, "updated title indexed");
+            filter("已完成");
+            await requireEventually(() => !cardFound(), "active title filtered out");
+
+            ws.setActiveLeaf(detail, { focus: true });
+            // Relations run through the production coordinator/service, not a synthetic YAML edit.
+            const relationService = window.__mediaLibraryRelations;
+            if (!relationService?.addDirectCollection) throw new Error("Production relationships service did not load");
+            const group = await requireEventually(() => app.plugins.plugins.dataview.api.page(colFile.path), "collection indexed");
+            const relation = await relationService.addDirectCollection({
+              app, domain: window.__mediaLibraryDomain, workFile: work, collectionGroup: group, allGroups: [group]
+            });
+            if (relation.collections.length !== 1) throw new Error("Association was not idempotent");
+            await requireEventually(async () => (await values()).includes(colFile.basename), "relation written");
+            if (round === 1) {
+              const imported = JSON.parse(await ((async () => {
+  const vault = app.vault, vaultName = vault.getName();
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const doubanPlugin = app.plugins?.plugins?.["obsidian-douban-plugin"];
+  const handler = doubanPlugin?.doubanExtractHandler;
+  if (!doubanPlugin || !handler) {
+    return JSON.stringify({ skipped: true, reason: "obsidian-douban-plugin not enabled" });
+  }
+  const scriptFile = vault.getAbstractFileByPath("媒体库/视图/主题/豆瓣分类导入.js");
+  const modSrc = await vault.read(scriptFile);
+  const origHandle = handler.handle;
+  const origOpen = doubanPlugin.getDoubanTextForCreateNewNoteForType;
+  const origExec = app.commands.executeCommandById;
+  let capturedCtx = null;
+  let rejectCalled = false;
+
+  const mockHandle = function () {
+    rejectCalled = true;
+    return Promise.reject(new Error("Simulated offline Douban failure"));
+  };
+  handler.handle = mockHandle;
+  doubanPlugin.getDoubanTextForCreateNewNoteForType = function (ctx) { capturedCtx = ctx; };
+  app.commands.executeCommandById = function (cmdId) {
+    if (cmdId.includes("obsidian-douban-plugin")) {
+      doubanPlugin.getDoubanTextForCreateNewNoteForType({ mockCtx: true }, "movie");
+      return true;
+    }
+    return origExec.call(this, cmdId);
+  };
+
+  try {
+    const mod = { exports: {} };
+    new Function("module", "exports", modSrc)(mod, mod.exports);
+    await mod.exports.anime({ app, obsidian: window.__mediaLibraryObsidian });
+    const session = window.__mediaLibraryDoubanImportSessions?.get(vaultName);
+    const hadSession = Boolean(session);
+    const hadNoEarlyListener = !session?.eventRef;
+    await handler.handle({ id: "999999" }, capturedCtx).catch(() => {});
+    await sleep(60);
+    const clearedAfterFail = !window.__mediaLibraryDoubanImportSessions?.get(vaultName);
+    const handleRestored = handler.handle === mockHandle;
+    return JSON.stringify({
+      pass: hadSession && hadNoEarlyListener && rejectCalled && clearedAfterFail && handleRestored,
+      hadSession, hadNoEarlyListener, rejectCalled, clearedAfterFail, handleRestored
+    });
+  } finally {
+    window.__mediaLibraryDoubanImportSessions?.get(vaultName)?.cancel?.();
+    handler.handle = origHandle;
+    doubanPlugin.getDoubanTextForCreateNewNoteForType = origOpen;
+    app.commands.executeCommandById = origExec;
+  }
+})()));
+              if (!imported.pass || imported.skipped) throw new Error("Offline import recovery did not pass");
+              report.scenarios.mixedImport = imported;
+            }
+            const history = window.__mediaLibraryHistory;
+            const typeController = window.__mediaLibraryTypeControllers.get(app.vault.getName());
+            const status = async (previousStatus,nextStatus) => {
+              const outcome=await history.reconcileStatusTransition({
+                app,domain:window.__mediaLibraryDomain,workPath:work.path,expectedIndex:1,
+                previousStatus,nextStatus,typeController
+              });
+              if(!outcome || outcome.historyError || outcome.outcome==="stale-index")
+                throw new Error("Unexpected history transition: "+JSON.stringify(outcome));
+            };
+            const resyncSearch = async (next, present) => {
+              ws.setActiveLeaf(search, { focus: false });
+              const dvApi = app.plugins.plugins.dataview.api;
+              await requireEventually(() => String(dvApi.page(work.path)?.status) === next, "Dataview observed " + next);
+              app.commands.executeCommandById("dataview:dataview-force-refresh-views");
+              ws.trigger("dataview:refresh-views");
+              await requireEventually(() => searchRoot()?.querySelector('.media-search-box input'), "refreshed Search mounted");
+              await searchBy(title);
+              filter("已完成");
+              try {
+                await requireEventually(() => searchRoot() && cardFound() === present, "scoped Search after " + next);
+              } catch (error) {
+                const typeMeta = Object.fromEntries(typeController.getTypes().map(t => [t.id,t]));
+                const shared = window.__mediaLibraryIndex.getForVault(app,document);
+                const snapshot = shared.getSnapshot({app,dv:dvApi,typeMeta});
+                const entry = snapshot.entries.find(e => e.path === work.path || e.page?.file?.path === work.path);
+                const el=searchRoot();
+                report.scenarios.mixedSearchDiagnostics = {
+                  wanted:next, expectedVisible:present, sourceStatus:dvApi.page(work.path)?.status,
+                  indexStatus:entry?.status ?? entry?.page?.status,
+                  indexTitle:entry?.title ?? entry?.page?.title,
+                  shownTitles:[...(el?.querySelectorAll(".media-search-card") || [])].slice(0,5).map(n=>n.textContent),
+                  stateFilter:el?.querySelector('select[aria-label="状态筛选"]')?.value,
+                  searchText:el?.querySelector(".media-search-box input")?.value,
+                  previewConnected:el?.isConnected, visibility:document.visibilityState
+                };
+                throw error;
+              }
+            };
+            await status("进行中","已完成");
+            await requireEventually(() => stateIs("已完成", "ended"), "completed work with exactly one ended snapshot");
+            await resyncSearch("已完成",true);
+            ws.setActiveLeaf(detail, { focus: true });
+            await status("已完成","进行中");
+            await requireEventually(() => stateIs("进行中", "reopened"), "reopened work with exactly one reopened snapshot");
+            await resyncSearch("进行中",false);
+            if (!(await values()).includes(colFile.basename)) throw new Error("Stored relation was lost");
+            samples.push({ round, exactSteps: 2, historyCount: experienceFiles().length, state: "reopened", indexCurrent: true });
+          } finally {
+            mixedModal?.remove();
+            mixedModal = null;
+            for (const l of leaves) {
+              l.detach();
+              const i = openedLeaves.indexOf(l);
+              if (i >= 0) openedLeaves.splice(i, 1);
+            }
+          }
+        }
+      } catch (e) {
+        report.scenarios.mixedError = String(e);
+      } finally {
+        if (oldSearchState === null) localStorage.removeItem(searchStorageKey);
+        else localStorage.setItem(searchStorageKey, oldSearchState);
+      }
+      await sleep(250);
+      report.scenarios.mixed = { samples, origin: performance.timeOrigin, durationMs: Math.round(performance.now() - mixedStart), after: sampleMetrics() };
+    }
+
     report.final = sampleMetrics();
     const indexVaultDelta = Math.max(0, (report.final.indexActiveVaults || 0) - (baseline.indexActiveVaults || 0));
     report.assertions = {
@@ -270,7 +487,12 @@ await dv.view("媒体库/视图/合集页")
         && report.scenarios.modalAndPendingDispose.historyRecordState === "ended"
         && report.scenarios.modalAndPendingDispose.historyResult === "completed",
       pendingTransitionsZero: report.scenarios.modalAndPendingDispose.pendingTransitions === 0,
-      noObsoleteRenameKey: oldKeyAfterRename === false
+      noObsoleteRenameKey: oldKeyAfterRename === false,
+      ...(runMixed ? {
+        mixedTransactionsAndIndex: report.scenarios.mixed?.samples.length === 5 && report.scenarios.mixedImport?.pass && !report.scenarios.mixedError,
+        mixedPopoutOpened: !report.scenarios.popoutNote,
+        mixedModalOpened: report.scenarios.modalAndPendingDispose.realModalOpened
+      } : {})
     };
   } finally {
     for (const l of openedLeaves) { try { l.detach(); } catch {} }

@@ -181,3 +181,33 @@ describe("Phase 3.3 — Shared LifecycleRegistry unit tests", () => {
     assert.equal(registry.getStats().activeScopes, 0);
   });
 });
+
+it("disposes view resources when Dataview removes a container without unloading its component", () => {
+  const registry = createLifecycleRegistry();
+  const observers = [];
+  class LocalObserver {
+    constructor(callback) { this.callback = callback; observers.push(this); }
+    observe() {}
+    disconnect() { this.disconnected = true; }
+  }
+  const win = { MutationObserver: LocalObserver };
+  const doc = { documentElement: {}, defaultView: win };
+  const a = { ownerDocument: doc, isConnected: true };
+  const b = { ownerDocument: doc, isConnected: true };
+  const one = registry.acquire({ container: a, win });
+  const two = registry.acquire({ container: b, win });
+  let released = 0;
+  one.addCleanup(() => { released++; });
+  assert.equal(observers.length, 1, "one connection observer per document");
+  observers[0].callback([{ removedNodes: [a] }]);
+  assert.equal(one.isDisposed(), false, "a node reparented before observer delivery stays alive");
+  a.isConnected = false;
+  observers[0].callback([{ removedNodes: [a] }]);
+  assert.equal(one.isDisposed(), true);
+  assert.equal(two.isDisposed(), false);
+  assert.equal(released, 1);
+  b.isConnected = false;
+  observers[0].callback([{ removedNodes: [b] }]);
+  assert.equal(registry.getStats().activeScopes, 0);
+  assert.equal(observers[0].disconnected, true, "the last scope releases its shared observer");
+});

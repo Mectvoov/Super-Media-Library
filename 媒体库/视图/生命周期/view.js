@@ -23,6 +23,45 @@
       componentScopes.delete(component);
     };
 
+    // Dataview can remove a refreshed subtree (or finish an async view after
+    // its leaf closes) without a matching Component.unload. A single observer
+    // per document releases those scopes without allocating one per view.
+    const connectionWatchers = new WeakMap();
+    const watchConnection = (container, scopeWin, dispose) => {
+      const doc = container?.ownerDocument;
+      const Observer = doc?.defaultView?.MutationObserver || scopeWin?.MutationObserver;
+      if (!doc?.documentElement || typeof Observer !== "function" || typeof container.isConnected !== "boolean") return null;
+      let watcher = connectionWatchers.get(doc);
+      if (!watcher) {
+        const entries = new Set();
+        const observer = new Observer(records => {
+          if (!records.some(record => record.removedNodes?.length)) return;
+          // Read current connectivity so synchronous reparenting is harmless.
+          for (const entry of [...entries]) {
+            if (!entry.container.isConnected) entry.dispose();
+          }
+        });
+        watcher = { observer, entries };
+        connectionWatchers.set(doc, watcher);
+        observer.observe(doc.documentElement, { childList: true, subtree: true });
+      }
+      const entry = { container, dispose };
+      watcher.entries.add(entry);
+      // Late acquires may already be disconnected; give queued attachment one
+      // task before deciding there is no live view to own the resources.
+      const check = !container.isConnected
+        ? (scopeWin?.setTimeout || setTimeout)(() => { if (!container.isConnected) dispose(); }, 0)
+        : null;
+      return () => {
+        if (check !== null) (scopeWin?.clearTimeout || clearTimeout)(check);
+        watcher.entries.delete(entry);
+        if (!watcher.entries.size) {
+          watcher.observer.disconnect();
+          connectionWatchers.delete(doc);
+        }
+      };
+    };
+
     const acquire = ({ component = null, container = null, viewId = "default", win = null } = {}) => {
       const slotKey = String(viewId || "default");
       const scopeWin = win || getDefaultWindow(container);
@@ -40,6 +79,7 @@
       }
 
       let disposed = false;
+      let unwatchContainer = null;
       const disposers = new Set();
       const timers = new Set();
       const intervals = new Set();
@@ -252,6 +292,8 @@
         if (disposed) return;
         disposed = true;
         activeScopes.delete(scope);
+        unwatchContainer?.();
+        unwatchContainer = null;
 
         if (container && typeof container === "object") {
           const slots = containerSlots.get(container);
@@ -354,6 +396,7 @@
         addCleanup(() => scopeWin.removeEventListener?.("unload", onWindowUnload), "window:unload");
       }
 
+      unwatchContainer = watchConnection(container, scopeWin, dispose);
       return scope;
     };
 
