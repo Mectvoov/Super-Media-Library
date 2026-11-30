@@ -2,6 +2,12 @@
 const currentPath = dv.current()?.file?.path || "";
 const section = input?.section;
 const vaultName = app.vault.getName();
+
+// Mount the nav shell at the top of dv.container before any async view awaits
+// so callers that render into dv.container never appear above the navigation bar.
+const shell = dv.container.createDiv({ cls: "media-library-nav-shell" });
+if (dv.container.firstChild !== shell) dv.container.prepend(shell);
+
 if (!window.__mediaLibraryTypeControllers?.has(vaultName)) await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/入口动作");
 
@@ -23,7 +29,6 @@ const createLink = (parent, label, path, selected = false) => parent.createEl("a
   },
 });
 
-const shell = dv.container.createDiv({ cls: "media-library-nav-shell" });
 const main = shell.createDiv({ cls: "media-library-nav-row" });
 const nav = main.createEl("nav", {
   cls: "media-library-primary-nav",
