@@ -1305,6 +1305,15 @@
       generation += 1;
     };
 
+    const sameLinkRef = (a, b) => {
+      const la = linkPath(a);
+      const lb = linkPath(b);
+      if (la === lb) return true;
+      if (!la || !lb) return false;
+      if (!la.includes("/") || !lb.includes("/")) return basenameOf(la) === basenameOf(lb);
+      return false;
+    };
+
     /**
      * Checks whether a Dataview page has caught up with Vault file mtime and MetadataCache frontmatter.
      * Prevents prematurely marking a dirty path as synchronized while Dataview indexing lags behind.
@@ -1313,7 +1322,7 @@
       const targetApp = app || attachedApp;
       const vaultFile = targetApp?.vault?.getAbstractFileByPath?.(filePath) || null;
       const cacheFm = vaultFile ? targetApp?.metadataCache?.getFileCache?.(vaultFile)?.frontmatter : null;
-      const targetMtime = Math.max(expectedMtime || 0, typeof vaultFile?.stat?.mtime === "number" ? vaultFile.stat.mtime : 0);
+      const targetMtime = Math.floor(Math.max(expectedMtime || 0, typeof vaultFile?.stat?.mtime === "number" ? vaultFile.stat.mtime : 0));
 
       if (!page) {
         if (targetApp?.vault && !vaultFile) return "deleted";
@@ -1327,8 +1336,8 @@
         return "structural";
       }
 
-      const pageMtime = timestampOf(page.file?.mtime);
-      if (targetMtime > 0 && pageMtime > 0 && pageMtime < targetMtime) {
+      const pageMtime = Math.floor(timestampOf(page.file?.mtime));
+      if (targetMtime > 0 && pageMtime > 0 && pageMtime + 1 < targetMtime) {
         return "lagging";
       }
 
@@ -1336,7 +1345,7 @@
         if (cacheFm.title !== undefined && String(page.title ?? "") !== String(cacheFm.title ?? "")) return "lagging";
         if (expectedNoteType === "media") {
           if (cacheFm.status !== undefined && String(page.status ?? "") !== String(cacheFm.status ?? "")) return "lagging";
-          if (cacheFm.series !== undefined && plainText(page.series) !== plainText(cacheFm.series)) return "lagging";
+          if (cacheFm.series !== undefined && !sameLinkRef(page.series, cacheFm.series)) return "lagging";
         } else if (expectedNoteType === "media_collection") {
           if (cacheFm.collection_kind !== undefined && String(page.collection_kind ?? "") !== String(cacheFm.collection_kind ?? "")) {
             return "lagging";

@@ -29,7 +29,8 @@ tests/
 │   ├── relationship-service.test.js # Phase 3.2.3 共享关系服务
 │   ├── test-safety.test.js     # Phase 3.3 测试安全护栏（路径不一致拦截、一次性库门禁、精确所有权清理）
 │   ├── lifecycle-registry.test.js # Phase 3.3 共享 LifecycleRegistry 单元测试
-│   └── media-index.test.js     # Phase 3.4 共享 MediaIndexService（差分等价性、增量修补、歧义链接、批量失效与跨窗共享）
+│   ├── media-index.test.js     # Phase 3.4/3.5 共享 MediaIndexService（差分等价性、增量修补、Dataview 滞后同步、歧义链接与跨窗共享）
+│   └── incremental-render.test.js # Phase 3.5 共享 IncrementalRenderService（渐进批次、代次取消、键控复用、Cmd+F 冲刷与销毁清理）
 ├── integration/                # 沙箱内真实生产视图集成回归（node --test tests/integration/*.test.js）
 │   ├── history-integrity.test.js       # Phase 3.2.1（D6–D7）
 │   ├── progress-consistency.test.js    # Phase 3.2.2（D1–D5）
@@ -37,13 +38,15 @@ tests/
 │   ├── lifecycle-management.test.js    # Phase 3.3（D10–D11 及 L1–L6 生命周期回归）
 │   ├── lifecycle-stress.test.js        # Phase 3.3 模拟 10/50/100 轮生命周期与 O(1) 索引订阅回归
 │   ├── status-transaction-lifecycle.test.js # Phase 3.3.1 业务事务与视图销毁解耦回归（8 场景）
-│   └── shared-index-views.test.js      # Phase 3.4 搜索、类别页、合集关系索引与合集页共享索引集成回归
+│   ├── shared-index-views.test.js      # Phase 3.4 搜索、类别页、合集关系索引与合集页共享索引集成回归
+│   └── incremental-rendering-views.test.js # Phase 3.5 搜索、类别页零重建切换与年度回顾局部更新集成回归
 ├── live/                       # 真实 Obsidian 桌面端活体回归（需 --vault 参数）
 │   ├── home-concurrency.live.js        # 回收自 sml251-live + sml252 + test-complete-live（需一次性库）
 │   ├── data-integrity.live.js          # Phase 3.0/3.2 活体完整性端到端回归（需一次性库）
 │   ├── lifecycle-audit.live.js         # Phase 3.3 D10/D11 强制断言生命周期审计（需一次性库）
 │   ├── lifecycle-stress.live.js        # Phase 3.3/3.3.1 10/50/100 轮压力、立即关页业务事务与内存趋势测试（需一次性库）
 │   ├── shared-index.live.js            # Phase 3.4 活体共享索引温命中与合集继承增量更新回归（需一次性库）
+│   ├── progressive-render.live.js      # Phase 3.5 活体渐进水合、Cmd+F 冲刷与类别页零重建切换回归（需一次性库）
 │   ├── interactions.live.js            # 回收自 sml-phase25-* + test-keyboard-theme-details
 │   └── douban-import.live.js           # 回收自 test-anime-douban（默认离线清理验证）
 ├── visual/                     # 视觉防退化与极限布局回归（冻结 Klein Spectrum 3.0）

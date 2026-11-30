@@ -435,6 +435,27 @@ describe("Phase 3.4 — Shared MediaIndexService Correctness & Equivalence", () 
     await env.app.vault.delete(env.app.vault.getFileByPath(w3), true);
     assert.ok(svc.getGeneration() > genBeforeDel, "deletion must immediately bump generation");
 
+    // 6. Dataview Link objects + sub-millisecond APFS stat.mtime must NOT false-positive as lagging!
+    const subSeries = "媒体库/合集/子目录/测试系列.md";
+    const subWork = "媒体库/作品/子目录链接作品.md";
+    env.seedFile(subSeries, { note_type: "media_collection", collection_kind: "series", title: "测试系列", collections: [] });
+    env.seedFile(subWork, { note_type: "media", media_type: "movie", title: "子目录链接作品", status: "已完成", series: "[[媒体库/合集/子目录/测试系列]]" });
+    const fSub = env.app.vault.getFileByPath(subWork);
+    fSub.stat.mtime = 1796017479846.75; // APFS fractional sub-ms mtime
+    dvPages.set(subSeries, { note_type: "media_collection", collection_kind: "series", title: "测试系列", collections: [], file: { path: subSeries, name: "测试系列", mtime: 1796017479846 } });
+    dvPages.set(subWork, {
+      note_type: "media",
+      media_type: "movie",
+      title: "子目录链接作品",
+      status: "已完成",
+      series: { path: "媒体库/合集/子目录/测试系列.md" }, // Dataview Link object
+      file: { path: subWork, name: "子目录链接作品", mtime: 1796017479846 } // Luxon integer millis
+    });
+    svc.markDirtyPath(subWork, { mtime: fSub.stat.mtime });
+    const sLinkObj = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(svc.getStats().dirtyWorks, 0, "Dataview Link object + sub-ms mtime must resolve as synced");
+    assert.equal(sLinkObj.entriesByPath.get(subWork).effectiveRelations.seriesPath, subSeries);
+
     manager.disposeAll();
   });
 });

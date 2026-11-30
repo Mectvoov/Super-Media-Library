@@ -102,8 +102,7 @@ const js = `(async () => {
       const bin = Uint8Array.from(atob(PNG_B64), c => c.charCodeAt(0)).buffer;
       for (let c = 0; c < 8; c++) {
         const cp = coverFolder + "/cover-" + c + ".png";
-        await app.vault.createBinary(cp, bin);
-        tracker.trackOwnedPath(cp);
+        await tracker.createBinary(cp, bin);
         coverNames.push(cp);
       }
     }
@@ -225,6 +224,13 @@ const js = `(async () => {
       searchSortMs
     };
 
+    // Reset persisted search/category filter state so every scale benchmarks the full N-work dataset
+    try {
+      const vn = app.vault.getName();
+      window.localStorage.removeItem("media-library-search:" + vn);
+      window.localStorage.removeItem("media-library-category:" + vn + ":全部作品");
+    } catch {}
+
     // Helper: open a view and capture BOTH first-usable AND complete-render timings + DOM/img stats
     const measurePageOpen = async (notePath, cardSel, expectedCompleteCount, runsCount) => {
       const firstUsableTimes = [];
@@ -252,16 +258,13 @@ const js = `(async () => {
         firstUsableTimes.push(tFirst);
         if (pv) firstDomCounts.push(pv.querySelectorAll("*").length);
 
-        // Complete render: wait until progressive renderer finishes (data-render-pending !== "true" and cards >= expected OR settled)
-        if (pv && expectedCompleteCount > 0) {
-          await waitFor(() => {
-            const pending = pv.querySelector("[data-render-pending='true']");
-            if (pending) return false;
-            return pv.querySelectorAll(cardSel).length >= Math.min(expectedCompleteCount, 1);
-          }, 30000, 16);
+        // Complete render: only wait further if progressive rendering is actually still pending
+        let tComplete = tFirst;
+        if (pv && pv.querySelector("[data-render-pending='true']")) {
+          await waitFor(() => !pv.querySelector("[data-render-pending='true']"), 60000, 16);
           await nextPaint();
+          tComplete = performance.now() - t0;
         }
-        const tComplete = performance.now() - t0;
         completeTimes.push(tComplete);
         if (pv) {
           finalDomCounts.push(pv.querySelectorAll("*").length);
@@ -309,10 +312,15 @@ const js = `(async () => {
       const t0 = performance.now();
       sortSelect.dispatchEvent(new Event("change", { bubbles: true }));
       await nextPaint();
-      sortFirstTimes.push(performance.now() - t0);
-      await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
-      await nextPaint();
-      sortCompleteTimes.push(performance.now() - t0);
+      const tFirst = performance.now() - t0;
+      sortFirstTimes.push(tFirst);
+      let tComplete = tFirst;
+      if (searchRoot.querySelector("[data-render-pending='true']")) {
+        await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
+        await nextPaint();
+        tComplete = performance.now() - t0;
+      }
+      sortCompleteTimes.push(tComplete);
     }
     results.metrics.searchSort = {
       firstUsable: stats(sortFirstTimes),
@@ -328,10 +336,15 @@ const js = `(async () => {
       const t0 = performance.now();
       statusSelect.dispatchEvent(new Event("change", { bubbles: true }));
       await nextPaint();
-      filterFirstTimes.push(performance.now() - t0);
-      await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
-      await nextPaint();
-      filterCompleteTimes.push(performance.now() - t0);
+      const tFirst = performance.now() - t0;
+      filterFirstTimes.push(tFirst);
+      let tComplete = tFirst;
+      if (searchRoot.querySelector("[data-render-pending='true']")) {
+        await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
+        await nextPaint();
+        tComplete = performance.now() - t0;
+      }
+      filterCompleteTimes.push(tComplete);
     }
     statusSelect.value = "all";
     statusSelect.dispatchEvent(new Event("change", { bubbles: true }));
@@ -352,11 +365,22 @@ const js = `(async () => {
       searchInput.dispatchEvent(new Event("input", { bubbles: true }));
       await sleep(130); // debounce settle
       await nextPaint();
-      queryFirstTimes.push(performance.now() - t0 - 120);
-      await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
-      await nextPaint();
-      queryCompleteTimes.push(performance.now() - t0 - 120);
+      const tFirst = performance.now() - t0 - 120;
+      queryFirstTimes.push(tFirst);
+      let tComplete = tFirst;
+      if (searchRoot.querySelector("[data-render-pending='true']")) {
+        await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
+        await nextPaint();
+        tComplete = performance.now() - t0 - 120;
+      }
+      queryCompleteTimes.push(tComplete);
     }
+    // Reset query to empty before scroll sweep so we scroll the FULL N-work list!
+    searchInput.value = "";
+    searchInput.dispatchEvent(new Event("input", { bubbles: true }));
+    await sleep(150);
+    await waitFor(() => !searchRoot.querySelector("[data-render-pending='true']"), 20000, 16);
+    await nextPaint();
     results.metrics.searchTypingNetOfDebounce = {
       firstUsable: stats(queryFirstTimes.map(x => Math.max(0, x))),
       completeRender: stats(queryCompleteTimes.map(x => Math.max(0, x)))
@@ -398,14 +422,18 @@ const js = `(async () => {
     const gridBtn = catRoot.querySelector(".media-category-view-switch button[aria-label='海报视图']");
     const listBtn = catRoot.querySelector(".media-category-view-switch button[aria-label='列表视图']");
     const switchTimes = [];
+    const switchLayoutTimes = [];
     for (let r = 0; r < Math.max(RUNS, 8); r++) {
       const btn = r % 2 === 0 ? listBtn : gridBtn;
       const t0 = performance.now();
       btn.click();
-      await nextPaint(); // actual layout + paint!
+      void catRoot.offsetHeight; // force synchronous style + layout commit
+      switchLayoutTimes.push(performance.now() - t0);
+      await nextPaint(); // actual paint commit (double rAF)
       switchTimes.push(performance.now() - t0);
     }
     results.metrics.posterListSwitch = stats(switchTimes);
+    results.metrics.posterListSwitchLayoutCommit = stats(switchLayoutTimes);
     catLeaf.detach();
     await sleep(60);
 

@@ -118,17 +118,31 @@
 
     const cancelPendingFrame = () => {
       if (pendingRaf === null) return;
-      if (scope?.cancelAnimationFrame) scope.cancelAnimationFrame(pendingRaf);
-      else targetWin?.cancelAnimationFrame?.(pendingRaf);
+      if (pendingRaf.kind === "timeout") {
+        if (scope?.clearTimeout) scope.clearTimeout(pendingRaf.id);
+        else (targetWin?.clearTimeout || clearTimeout)(pendingRaf.id);
+      } else if (scope?.cancelAnimationFrame) {
+        scope.cancelAnimationFrame(pendingRaf.id);
+      } else {
+        targetWin?.cancelAnimationFrame?.(pendingRaf.id);
+      }
       pendingRaf = null;
     };
 
     const scheduleFrame = fn => {
-      if (scope?.requestAnimationFrame) return scope.requestAnimationFrame(fn);
-      if (targetWin && typeof targetWin.requestAnimationFrame === "function") {
-        return targetWin.requestAnimationFrame(fn);
+      // Electron/Chromium pauses rAF when a window is occluded (document.hidden === true).
+      // Fall back to a 0ms timer in hidden windows so progressive hydration still completes cleanly.
+      if (doc?.hidden) {
+        const id = scope?.setTimeout
+          ? scope.setTimeout(fn, 0)
+          : (targetWin?.setTimeout || setTimeout)(fn, 0);
+        return { kind: "timeout", id };
       }
-      return setTimeout(fn, 0);
+      if (scope?.requestAnimationFrame) return { kind: "raf", id: scope.requestAnimationFrame(fn) };
+      if (targetWin && typeof targetWin.requestAnimationFrame === "function") {
+        return { kind: "raf", id: targetWin.requestAnimationFrame(fn) };
+      }
+      return { kind: "timeout", id: setTimeout(fn, 0) };
     };
 
     const isAlive = myGen => {
