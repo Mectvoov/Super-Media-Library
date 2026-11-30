@@ -66,8 +66,9 @@ function seedLargeLibrary(env, count = 110) {
 
 describe("Phase 3.5 — Incremental Rendering Views Integration (Search, Category, Annual Review)", () => {
   it("progressively renders Search, reuses keyed cards on sort, cancels rapid queries, and flushes on Cmd+F", async () => {
+    // Keep the Phase 3.5 assertions above the new 120-card synchronous boundary.
     const env = createMockObsidian({ vaultName: "disposable-test-vault" });
-    seedLargeLibrary(env, 110);
+    seedLargeLibrary(env, 130);
     const win = createSharedTestWindow(domain);
 
     const view = await mountRealView({
@@ -79,7 +80,7 @@ describe("Phase 3.5 — Incremental Rendering Views Integration (Search, Categor
     });
 
     const grid = view.container.querySelector(".media-search-results");
-    // Initial synchronous batch mounts 48 cards, NOT all 110!
+    // Initial synchronous batch mounts 48 cards, NOT all 130!
     assert.equal(grid.children.length, 48, "initial synchronous Search batch must be 48 cards");
     assert.equal(grid.getAttribute("data-render-pending"), "true");
 
@@ -88,9 +89,9 @@ describe("Phase 3.5 — Incremental Rendering Views Integration (Search, Categor
     assert.ok(imgs.length > 0);
     assert.ok(imgs.every(img => img.getAttribute("loading") === "lazy" && img.getAttribute("decoding") === "async"));
 
-    // Wait for progressive rAF hydration to complete all 110 cards
+    // Wait for progressive rAF hydration to complete all 130 cards
     await sleep(120);
-    assert.equal(grid.children.length, 110);
+    assert.equal(grid.children.length, 130);
     assert.equal(grid.getAttribute("data-render-pending"), null);
 
     // Snapshot DOM node identity map -> sort by rating -> exact keyed nodes reused!
@@ -99,12 +100,12 @@ describe("Phase 3.5 — Incremental Rendering Views Integration (Search, Categor
     sortSelect.value = "rating";
     sortSelect.dispatchEvent({ type: "change" });
     await sleep(80);
-    assert.equal(grid.children.length, 110);
+    assert.equal(grid.children.length, 130);
     let reusedCount = 0;
     for (const el of grid.children) {
       if (beforeNodes.get(el.getAttribute("data-href")) === el) reusedCount += 1;
     }
-    assert.equal(reusedCount, 110, "all 110 keyed Search card DOM nodes must be reused across sort");
+    assert.equal(reusedCount, 130, "all 130 keyed Search card DOM nodes must be reused across sort");
 
     // Rapid consecutive query changes -> only final query cards remain
     const searchInput = view.container.querySelector("input");

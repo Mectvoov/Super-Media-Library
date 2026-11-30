@@ -63,7 +63,7 @@ function makeItems(count, prefix = "W", ver = 1) {
 
 describe("Phase 3.5.2 — Shared IncrementalRenderService (媒体库/视图/渲染/view.js)", () => {
   it("progressively mounts large lists with exact order, zero duplicates, zero missing items, and zero retained pool after completion", () => {
-    assert.equal(MEDIA_RENDER_VERSION, 1);
+    assert.equal(MEDIA_RENDER_VERSION, 2);
     const doc = createMiniDocument();
     const win = makeWin(doc);
     const registry = createLifecycleRegistry();
@@ -334,5 +334,129 @@ describe("Phase 3.5.2 — Shared IncrementalRenderService (媒体库/视图/渲�
 
     compMain.unload();
     assert.equal(registry.getStats().activeScopes, 0);
+  });
+});
+
+describe("Phase 3.6 — renderer stability", () => {
+  function setup(options = {}) {
+    const doc = createMiniDocument();
+    const win = makeWin(doc);
+    const reading = doc.body.createDiv({ cls: "markdown-reading-view" });
+    const container = reading.createDiv();
+    const renderer = createListRenderer({
+      container, win, initialBatchSize: 2, syncReorderLimit: 2,
+      getKey: item => item.path,
+      createNode: item => {
+        const node = doc.createElement("a");
+        node.setText(item.title);
+        return node;
+      },
+      ...options
+    });
+    return { doc, win, reading, container, renderer };
+  }
+
+  it("mounts a small cold result synchronously without changing the large-list batch", () => {
+    const { win, container, renderer } = setup({ syncInitialLimit: 120, initialBatchSize: 48 });
+    assert.equal(renderer.render(makeItems(120)).pending, false);
+    assert.equal(container.children.length, 120);
+    assert.equal(renderer.render(makeItems(121, "large")).pending, true);
+    assert.equal(container.children.length, 48);
+    win._flushAllFrames();
+    assert.equal(container.children.length, 121);
+    renderer.dispose();
+  });
+
+  it("moves an already queued frame to a timer when its document becomes hidden", async () => {
+    let completed = 0;
+    const { doc, win, container, renderer } = setup({ onComplete: () => { completed++; } });
+    doc.hidden = false;
+    try {
+      renderer.render(makeItems(5));
+      assert.equal(win._pendingFrames(), 1);
+      doc.hidden = true;
+      doc.dispatchEvent({ type: "visibilitychange" });
+      assert.equal(win._pendingFrames(), 0, "hidden document cannot service its old rAF");
+      await new Promise(resolve => setTimeout(resolve, 10));
+      assert.equal(container.children.length, 5);
+      assert.equal(completed, 1);
+    } finally {
+      renderer.dispose();
+    }
+    assert.equal(doc._listenerCount("visibilitychange"), 0);
+  });
+
+  it("flushes on native find focus without a shortcut and releases the window listeners on manual disposal", () => {
+    const { doc, win, reading, container, renderer } = setup();
+    const other = doc.body.createDiv({ cls: "markdown-reading-view" });
+    const unrelated = other.createDiv({ cls: "document-search-container" }).createEl("input");
+    renderer.render(makeItems(5));
+    win.dispatchEvent({ type: "focusin", target: unrelated });
+    assert.equal(container.children.length, 2);
+    const find = reading.createDiv({ cls: "document-search-container" }).createEl("input");
+    find.focus();
+    win.dispatchEvent({ type: "focusin", target: find });
+    assert.equal(container.children.length, 5);
+    assert.ok(doc.activeElement === find);
+    renderer.dispose();
+    assert.equal(win._listenerCount("focusin"), 0);
+    assert.equal(win._listenerCount("keydown"), 0);
+  });
+
+  it("flushes when a visible native find panel appears without moving focus", () => {
+    const { doc, win, reading, container, renderer } = setup();
+    let observer;
+    win.MutationObserver = class {
+      constructor(callback) { observer = this; this.callback = callback; }
+      observe(root) { this.root = root; }
+      disconnect() { this.root = null; }
+    };
+    renderer.render(makeItems(5));
+    assert.ok(observer.root === reading);
+    assert.equal(container.children.length, 2);
+    const unrelatedControl = doc.body.createEl("button");
+    unrelatedControl.focus();
+    const panel = reading.createDiv({ cls: "document-search-container" });
+    panel.hidden = true;
+    observer.callback([{ target: reading }]);
+    assert.equal(container.children.length, 2);
+    panel.hidden = false;
+    observer.callback([{ target: panel }]);
+    assert.equal(container.children.length, 5);
+    assert.ok(doc.activeElement === unrelatedControl);
+    assert.equal(observer.root, null);
+    renderer.dispose();
+  });
+
+  it("restores a reused focused node after a progressive reorder, but never steals focus from another control", () => {
+    const { doc, win, container, renderer } = setup();
+    const items = makeItems(8);
+    renderer.render(items);
+    win._flushAllFrames();
+    const focus = container.children[0];
+    const outside = doc.body.createEl("button");
+    const empty = container.empty.bind(container);
+    container.empty = () => {
+      if (container.contains(doc.activeElement)) doc.body.focus();
+      empty();
+    };
+
+    focus.focus();
+    renderer.render([...items].reverse());
+    win._flushAllFrames();
+    assert.ok(doc.activeElement === focus, "focused card must regain focus");
+    assert.ok(container.children.at(-1) === focus);
+
+    focus.focus();
+    renderer.render([...items].reverse());
+    outside.focus();
+    win.dispatchEvent({ type: "focusin", target: outside });
+    win._flushAllFrames();
+    assert.ok(doc.activeElement === outside);
+    focus.focus();
+    renderer.render(items.slice(1));
+    win._flushAllFrames();
+    assert.ok(doc.activeElement === doc.body, "a filtered-out card must not regain focus");
+    renderer.dispose();
   });
 });

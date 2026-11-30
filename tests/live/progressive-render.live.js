@@ -85,6 +85,48 @@ const js = `(async () => {
     searchLeaf.detach();
     await sleep(60);
 
+    // Compare the native command on a settled render and during hydration.
+    const checkNativeFind = async hydrateFirst => {
+      const leaf = app.workspace.getLeaf("tab");
+      leaves.push(leaf);
+      await leaf.openFile(app.vault.getAbstractFileByPath("媒体库/导航/搜索.md"), { state: { mode: "preview" } });
+      app.workspace.setActiveLeaf(leaf, { focus: true });
+      let grid;
+      for (let i = 0; i < 120; i++) {
+        grid = leaf.view?.containerEl?.querySelector(".media-search-results");
+        if (grid?.children.length && (!hydrateFirst || !grid.hasAttribute("data-render-pending"))) break;
+        await sleep(hydrateFirst ? 16 : 4);
+      }
+      const pendingBefore = grid?.hasAttribute("data-render-pending");
+      const executed = app.commands.executeCommandById("editor:open-search");
+      let input;
+      for (let i = 0; i < 120; i++) {
+        input = leaf.view?.containerEl?.querySelector(".document-search-container input");
+        if (input && !grid?.hasAttribute("data-render-pending")) break;
+        await sleep(8);
+      }
+      const focusedAfterOpen = !!input && input.ownerDocument.activeElement === input;
+      if (input) {
+        input.value = "NEEDLE999";
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      await sleep(180);
+      const active = input?.ownerDocument.activeElement;
+      const result = {
+        pendingBefore, executed, focusedAfterOpen,
+        mounted: grid?.children.length,
+        tailPresent: grid?.textContent.includes("NEEDLE999"),
+        focusAfterQuery: active === input && !!input,
+        activeAfterQuery: active?.className || active?.tagName,
+        // Only the tail card contains this needle inside the searched document.
+        nativeMatchCounter: input?.closest(".document-search-container")?.innerText.trim()
+      };
+      leaf.detach();
+      return result;
+    };
+    res.nativeFind = await checkNativeFind(false);
+    res.nativeFindSettledControl = await checkNativeFind(true);
+
     // 2. Open Category (全部作品) & verify poster <-> list toggle preserves exact DOM card identities
     window.localStorage.removeItem("media-library-category:" + app.vault.getName() + ":全部作品");
     const catLeaf = app.workspace.getLeaf("tab");
@@ -120,6 +162,13 @@ const js = `(async () => {
     res.assertions = {
       cmdFMountedAll200: res.afterCmdF.mounted === 200 && res.afterCmdF.pending === false,
       cmdFFoundTailNeedle: res.afterCmdF.needlePresent === true,
+      nativeFindStartedPending: res.nativeFind.pendingBefore === true && res.nativeFindSettledControl.pendingBefore === false,
+      nativeFindHydratedTail: res.nativeFind.executed && res.nativeFind.mounted === 200 && res.nativeFind.tailPresent,
+      nativeFindFocusRetained: res.nativeFind.focusedAfterOpen &&
+        res.nativeFind.focusAfterQuery === res.nativeFindSettledControl.focusAfterQuery &&
+        res.nativeFind.activeAfterQuery === res.nativeFindSettledControl.activeAfterQuery,
+      nativeFindMatchedTail: res.nativeFind.nativeMatchCounter === "1 / 1" &&
+        res.nativeFindSettledControl.nativeMatchCounter === "1 / 1",
       categoryZeroRebuildToggle: res.categoryToggle.sameAfterList && res.categoryToggle.sameAfterGrid
     };
   } finally {
@@ -133,5 +182,6 @@ const out = evalInObsidian(vaultInfo.name, js, 120000);
 assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
 assert.equal(out._cleanup.remaining, 0);
+assert.ok(out.assertions, "live script did not reach assertions");
 const failed = Object.entries(out.assertions || {}).filter(([, v]) => v !== true);
 assert.equal(failed.length, 0, "Phase 3.5 live progressive assertions failed: " + JSON.stringify(failed));

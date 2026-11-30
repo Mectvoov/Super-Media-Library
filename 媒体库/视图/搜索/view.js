@@ -333,6 +333,8 @@ const listRenderer = renderController.createListRenderer({
   minBatchSize: 24,
   maxBatchSize: 96,
   syncReorderLimit: 120,
+  // Phase 3.6: 100-card Search paint improves with a single mount; 500+ stays progressive.
+  syncInitialLimit: 120,
   onStaleIndex: () => {
     if (scope.isDisposed() || !root.isConnected) return;
     snapshot = indexService.getSnapshot({ app, dv, typeMeta });
@@ -432,4 +434,9 @@ resetButton.addEventListener("click", () => {
 
 render();
 queryController.bindScroll(root, state, persistState, scope);
-if (!state.query && state.scrollTop < 100) scope.setTimeout(() => searchInput.focus(), 80);
+if (!state.query && state.scrollTop < 100) {
+  scope.setTimeout(() => {
+    if (searchInput.ownerDocument?.activeElement?.closest?.(".document-search-container")) return;
+    searchInput.focus();
+  }, 80);
+}

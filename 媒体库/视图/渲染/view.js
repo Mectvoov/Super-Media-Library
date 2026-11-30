@@ -2,7 +2,7 @@
 // DocumentFragment batching, time-budgeted rAF progressive rendering,
 // generation-based cancellation, LifecycleRegistry integration, and Cmd+F flush support.
 (() => {
-  const MEDIA_RENDER_VERSION = 1;
+  const MEDIA_RENDER_VERSION = 2;
 
   const defaultNow = () => (typeof performance !== "undefined" && typeof performance.now === "function"
     ? performance.now()
@@ -74,6 +74,7 @@
     minBatchSize = 24,
     maxBatchSize = 120,
     syncReorderLimit = 120,
+    syncInitialLimit = 0,
     indexService = null,
     onStaleIndex = null,
     onBatchMounted = null,
@@ -93,6 +94,9 @@
     let pendingItems = null;
     let pendingCursor = 0;
     let pendingIndexGen = null;
+    let focusToRestore = null;
+    let findObserver = null;
+    const listenerCleanups = [];
 
     // Live mounted nodes keyed by canonical path
     const mountedByKey = new Map();
@@ -192,7 +196,19 @@
       pendingIndexGen = null;
       // Drop any unconsumed detached nodes immediately so zero detached DOM references are retained
       reusePool.clear();
+      focusToRestore = null;
+      findObserver?.disconnect();
+      findObserver = null;
       setPendingAttr(false);
+    };
+
+    const restoreFocus = () => {
+      if (!focusToRestore || !container.contains?.(focusToRestore.element)) return;
+      const { element } = focusToRestore;
+      focusToRestore = null;
+      if (!doc?.activeElement || doc.activeElement === doc.body) {
+        element.focus?.({ preventScroll: true });
+      }
     };
 
     const mountRange = (items, start, end, pool) => {
@@ -202,11 +218,11 @@
         frag.appendChild(node);
       }
       appendFragment(container, frag);
+      restoreFocus();
       stats.batchesRun += 1;
     };
 
     const pumpBatch = myGen => {
-      pendingRaf = null;
       if (!isAlive(myGen)) {
         if (!disposed && myGen === renderGen && indexService && pendingIndexGen !== null
           && indexService.getGeneration?.() !== pendingIndexGen) {
@@ -237,16 +253,47 @@
       }
 
       appendFragment(container, frag);
+      restoreFocus();
       pendingCursor = cursor;
       stats.batchesRun += 1;
       onBatchMounted?.({ mounted: cursor, total, generation: myGen });
 
       if (cursor < total) {
-        pendingRaf = scheduleFrame(() => pumpBatch(myGen));
+        queueBatch(myGen);
       } else {
         finishRender();
         onComplete?.({ mounted: total, total, generation: myGen });
       }
+    };
+
+    const queueBatch = myGen => {
+      const frame = scheduleFrame(() => {
+        if (pendingRaf !== frame) return;
+        pendingRaf = null;
+        pumpBatch(myGen);
+      });
+      pendingRaf = frame;
+    };
+
+    const findSelector = ".document-search-container";
+    const readingView = () => container.closest?.(".markdown-reading-view");
+    const findIsOpen = root => {
+      const panel = root?.querySelector?.(findSelector);
+      return Boolean(panel && !panel.hidden && panel.getClientRects?.().length
+        && targetWin?.getComputedStyle?.(panel)?.visibility !== "hidden");
+    };
+    const watchFindPanel = () => {
+      if (!enableFindFlush) return;
+      const root = readingView();
+      if (!root || !targetWin?.MutationObserver) return;
+      findObserver = new targetWin.MutationObserver(records => {
+        // Ignore changes produced by the renderer itself.
+        if (records.some(record => !container.contains?.(record.target)) && findIsOpen(root)) flushAll();
+      });
+      findObserver.observe(root, {
+        subtree: true, childList: true, attributes: true,
+        attributeFilter: ["class", "style", "hidden", "aria-hidden"]
+      });
     };
 
     /**
@@ -285,6 +332,8 @@
         stats.cancelledRenders += 1;
       }
       cancelPendingFrame();
+      findObserver?.disconnect();
+      findObserver = null;
       renderGen += 1;
       const myGen = renderGen;
       stats.renders += 1;
@@ -304,6 +353,16 @@
           if (desiredKeys.has(k) && !nextPool.has(k)) nextPool.set(k, node);
         }
       }
+      const active = doc?.activeElement;
+      if (active && container.contains?.(active)) {
+        let card = active;
+        while (card && card.parentNode !== container) card = card.parentNode;
+        focusToRestore = card && nextPool.get(card.__smlKey) === card
+          ? { key: card.__smlKey, element: active }
+          : null;
+      } else if ((active && active !== doc?.body) || !nextPool.has(focusToRestore?.key)) {
+        focusToRestore = null;
+      }
       mountedByKey.clear();
       reusePool.clear();
 
@@ -319,7 +378,8 @@
         return { mounted: 0, total: 0, pending: false, generation: myGen };
       }
 
-      const forceImmediate = options.immediate === true;
+      const forceImmediate = options.immediate === true || total <= syncInitialLimit
+        || (enableFindFlush && findIsOpen(readingView()));
       const allReusable = nextPool.size === total;
       const firstCount = forceImmediate
         ? total
@@ -336,12 +396,14 @@
         pendingIndexGen = indexService ? indexService.getGeneration?.() : null;
         reusePool = nextPool;
         setPendingAttr(true);
-        pendingRaf = scheduleFrame(() => pumpBatch(myGen));
+        watchFindPanel();
+        queueBatch(myGen);
         return { mounted: firstCount, total, pending: true, generation: myGen };
       }
 
       // Completed synchronously — drop pool immediately
       nextPool.clear();
+      focusToRestore = null;
       pendingItems = null;
       pendingCursor = 0;
       pendingIndexGen = null;
@@ -354,29 +416,39 @@
       if (disposed) return;
       disposed = true;
       renderGen += 1;
-      cancelPendingFrame();
-      pendingItems = null;
-      pendingCursor = 0;
-      pendingIndexGen = null;
+      finishRender();
       mountedByKey.clear();
-      reusePool.clear();
-      setPendingAttr(false);
+      for (const cleanup of listenerCleanups.splice(0)) cleanup?.();
     };
 
-    // Flush pending batches immediately when the user triggers Cmd+F / Ctrl+F
-    if (enableFindFlush && targetWin && typeof targetWin.addEventListener === "function") {
-      const onFindKey = event => {
-        if (disposed || !pendingItems) return;
-        if ((event.metaKey || event.ctrlKey) && String(event.key || "").toLowerCase() === "f") {
-          flushAll();
-        }
-      };
+    const listen = (target, type, handler, options) => {
+      if (typeof target?.addEventListener !== "function") return;
       if (scope?.addEventListener) {
-        scope.addEventListener(targetWin, "keydown", onFindKey, { capture: true });
+        listenerCleanups.push(scope.addEventListener(target, type, handler, options));
       } else {
-        targetWin.addEventListener("keydown", onFindKey, { capture: true });
-        scope?.addCleanup?.(() => targetWin.removeEventListener("keydown", onFindKey, { capture: true }), "render:find-flush");
+        target.addEventListener(type, handler, options);
+        listenerCleanups.push(() => target.removeEventListener(type, handler, options));
       }
+    };
+
+    listen(doc, "visibilitychange", () => {
+      if (doc.hidden && pendingRaf?.kind === "raf") {
+        cancelPendingFrame();
+        queueBatch(renderGen);
+      }
+    });
+    listen(targetWin, "focusin", event => {
+      // User interaction while an off-screen focused card is still hydrating
+      // must take precedence over restoring that card.
+      if (focusToRestore?.element !== event.target) focusToRestore = null;
+      const panel = event.target?.closest?.(findSelector);
+      const root = enableFindFlush && pendingItems && readingView();
+      if (panel && root?.contains?.(panel)) flushAll();
+    }, { capture: true });
+    if (enableFindFlush) {
+      listen(targetWin, "keydown", event => {
+        if ((event.metaKey || event.ctrlKey) && String(event.key || "").toLowerCase() === "f") flushAll();
+      }, { capture: true });
     }
 
     if (scope?.addCleanup) {
