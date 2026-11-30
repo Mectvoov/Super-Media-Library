@@ -123,7 +123,7 @@ const fixtureArt = ["#2d31a9", "#107d8b", "#8c3884"].map(color => "data:image/sv
 const rail = '<div class="mobile-navbar" aria-hidden="true"><div class="mobile-navbar-actions">' +
   ["‹", "⌕", "⊞", "⋯"].map(s => '<span class="mobile-navbar-action">' + s + '</span>').join("") + "</div></div>";
 
-function measure() {
+async function measure() {
   const all = sel => [...document.querySelectorAll(sel)].filter(e => e.getBoundingClientRect().width > 0);
   const first = sel => all(sel)[0];
   const box = e => e?.getBoundingClientRect();
@@ -160,8 +160,21 @@ function measure() {
   const badTargets = group.filter(e => box(e).height < 43.5 || box(e).width < 43.5).length;
   const last = targets.filter(e => !toolbar?.contains(e)).sort((a,b) => box(b).bottom - box(a).bottom)[0];
   if (scroll) scroll.scrollTop = scroll.scrollHeight;
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const scrollBottomClearance = last && toolbar ? round(box(toolbar).top - box(last).bottom) : null;
+  const lastReachable = last && toolbar ? (() => {
+    const r = box(last);
+    // A landscape poster may be taller than the remaining visible area.
+    const visibleTop = Math.max(r.top, box(scroll).top, 0);
+    return scrollBottomClearance >= 0 && r.bottom > visibleTop &&
+      last.contains(document.elementFromPoint((r.left + r.right) / 2, (visibleTop + r.bottom) / 2));
+  })() : null;
   if (scroll) scroll.scrollTop = 0;
+  const navLinks = all(".media-library-primary-nav .media-library-nav-link");
+  const navSingleRow = navLinks.length === 5 && navLinks.every(e =>
+    Math.abs(box(e).top - box(navLinks[0]).top) < 1 &&
+    box(e).width >= 44 && box(e).height >= 44 &&
+    box(e).left >= 0 && box(e).right <= innerWidth);
   return {
     overflow, overlapPairs, short, clipped, inputsBelow16: inputs.filter(e => parseFloat(getComputedStyle(e).fontSize) < 16).length,
     scrollable: !!scroll && scroll.scrollHeight > scroll.clientHeight + 1,
@@ -180,7 +193,7 @@ function measure() {
       }),
       overlap: actions.some(e => overlaps(box(e), next)) || overlaps(hero, next),
       controlOverlap: group.some((e, idx) => group.slice(idx + 1).some(f => overlaps(box(e), box(f)))),
-      badTargets, scrollBottomClearance,
+      badTargets, scrollBottomClearance, lastReachable, navSingleRow,
       trackVisible: all(".media-home-progress-track").every(e => box(e).width > 0 && box(e).height >= 4),
       mobileApplied: getComputedStyle(header).display === "grid",
       actionTargets: actions.every(e => box(e).width >= 44 && box(e).height >= 44)
@@ -250,6 +263,7 @@ async function main() {
     const label = `${r.theme}/${r.width}x${r.height}`;
     const b = baseline[`${r.theme}-${r.width}x${r.height}`];
     assert(r.home.actionsInside && !r.home.overlap && !r.home.controlOverlap && r.home.navBeforeHero, label + " has escaped or overlapping content");
+    assert(r.home.navSingleRow && (r.width === 768 || r.home.lastReachable), label + " navigation or final action is inaccessible");
     assert(r.home.actionTargets && r.home.badTargets === 0 && r.home.trackVisible, label + " has inadequate work controls");
     assert(r.images.length === 3 && r.images.every(Boolean), label + " cannot decode fixture posters");
     assert(r.home.mobileApplied && r.home.height <= 156 && r.home.row < b.row &&

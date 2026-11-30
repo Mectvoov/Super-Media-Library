@@ -19,7 +19,7 @@ body.is-mobile .media-library-home .media-home-header {
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
-  margin-block-end: 12px;
+  margin-block-end: 8px;
 }
 
 body.is-mobile .media-library-home .media-home-identity {
@@ -64,7 +64,7 @@ body.is-mobile .media-library-home .media-home-active {
 
 body.is-mobile .media-library-home .media-home-active .media-home-section-heading {
   min-block-size: 0;
-  margin-block-end: 8px;
+  margin-block-end: 6px;
 }
 
 body.is-mobile .media-library-home .media-home-active-list {
@@ -73,8 +73,8 @@ body.is-mobile .media-library-home .media-home-active-list {
   max-inline-size: none;
   max-block-size: none;
   overflow: visible;
-  gap: 4px;
-  padding: 5px;
+  gap: 3px;
+  padding: 4px;
 }
 
 body.is-mobile .media-library-home .media-home-active-list .media-home-active-item {
@@ -82,7 +82,7 @@ body.is-mobile .media-library-home .media-home-active-list .media-home-active-it
   align-items: start;
   min-inline-size: 0;
   gap: 8px;
-  padding: 6px;
+  padding: 4px 6px;
 }
 
 body.is-mobile .media-library-home .media-home-active-cover {
@@ -180,4 +180,40 @@ body.is-mobile .media-library-home .media-home-resume-more > summary {
   body.is-mobile .media-library-home .media-home-active-cover {
     inline-size: 42px;
   }
+}
+
+/* Phase 4.1 — Let the homepage use the available phone width, without
+   consuming the landscape notch insets or changing any native toolbar. */
+body.is-mobile.is-phone .media-library-home.markdown-preview-view {
+  padding-inline: max(10px, env(safe-area-inset-left, 0px))
+                  max(10px, env(safe-area-inset-right, 0px));
+}
+
+body.is-mobile.is-phone .media-library-home.markdown-preview-view .markdown-preview-sizer {
+  padding-inline: 0;
+}
+
+body.is-mobile .media-library-home .media-library-nav-shell {
+  margin-block-end: 6px;
+}
+
+body.is-mobile .media-library-home .media-library-nav-row {
+  display: block;
+  padding-block: 0 4px;
+}
+
+body.is-mobile .media-library-home .media-library-primary-nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(44px, 1fr));
+  gap: 2px;
+  overflow-x: auto;
+}
+
+body.is-mobile .media-library-home .media-library-nav-shell .media-library-nav-link {
+  box-sizing: border-box;
+  justify-content: center;
+  min-block-size: 44px;
+  padding-inline: 2px;
+  font-size: var(--ks-text-micro);
+  white-space: nowrap;
 }
