@@ -106,7 +106,9 @@
         const runBody = () => {
           syncHeldKeys.add(key);
           try {
-            return Promise.resolve().then(() => task(nextHeld));
+            // Call inside the synchronous scope; awaiting callers in clients
+            // without AsyncLocalStorage must pass nextHeld as lockScope.
+            return task(nextHeld);
           } finally {
             syncHeldKeys.delete(key);
           }

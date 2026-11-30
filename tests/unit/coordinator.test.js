@@ -231,3 +231,25 @@ describe("Shared Write Coordinator (媒体库/视图/领域/view.js)", () => {
     assert.equal(domain._debugQueueSize(), 0);
   });
 });
+
+it("rejects a synchronous nested write without Node AsyncLocalStorage", async () => {
+  const { readFileSync } = require("node:fs");
+  const { runInNewContext } = require("node:vm");
+  const browser = { window: {} };
+  runInNewContext(readFileSync(path.resolve(__dirname, "../../媒体库/视图/领域/view.js"), "utf8"), browser);
+  const domain = browser.window.__mediaLibraryDomain;
+  const write = task => domain.runFileWrite("v", "媒体库/作品/A.md", task);
+  let timeout;
+  try {
+    await assert.rejects(Promise.race([
+      write(() => write(() => "nested task must not execute")),
+      new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error("nested browser write deadlocked")), 50);
+      })
+    ]), { code: "NESTED_LOCK_ACQUISITION" });
+    assert.equal(await write(() => "recovered"), "recovered");
+    assert.equal(domain._debugQueueSize(), 0);
+  } finally {
+    clearTimeout(timeout);
+  }
+});
