@@ -1,0 +1,400 @@
+// Shared IncrementalRenderService: keyed DOM reconciliation, node reuse,
+// DocumentFragment batching, time-budgeted rAF progressive rendering,
+// generation-based cancellation, LifecycleRegistry integration, and Cmd+F flush support.
+(() => {
+  const MEDIA_RENDER_VERSION = 1;
+
+  const defaultNow = () => (typeof performance !== "undefined" && typeof performance.now === "function"
+    ? performance.now()
+    : Date.now());
+
+  const createFragment = doc => {
+    if (doc && typeof doc.createDocumentFragment === "function") {
+      return doc.createDocumentFragment();
+    }
+    // Lightweight fallback for minimal test DOM harnesses without createDocumentFragment
+    const nodes = [];
+    return {
+      __isPolyfillFragment: true,
+      children: nodes,
+      appendChild(child) {
+        nodes.push(child);
+        return child;
+      }
+    };
+  };
+
+  const appendFragment = (container, frag) => {
+    if (!frag) return;
+    if (frag.__isPolyfillFragment) {
+      for (let i = 0; i < frag.children.length; i++) {
+        container.appendChild(frag.children[i]);
+      }
+      frag.children.length = 0;
+      return;
+    }
+    container.appendChild(frag);
+  };
+
+  const detachNode = node => {
+    if (!node) return;
+    if (typeof node.remove === "function") node.remove();
+    else if (node.parentNode && typeof node.parentNode.removeChild === "function") {
+      node.parentNode.removeChild(node);
+    }
+  };
+
+  const clearContainer = container => {
+    if (typeof container.empty === "function") {
+      container.empty();
+      return;
+    }
+    while (container.firstChild) detachNode(container.firstChild);
+  };
+
+  /**
+   * Creates a view-scoped incremental keyed list renderer.
+   * - Keeps only mounted DOM nodes in `mountedByKey` (never retains detached nodes after completion/disposal).
+   * - Reuses existing compatible DOM nodes across sorts and filter updates (updating changed metadata via `updateNode`).
+   * - Mounts the initial viewport batch synchronously via DocumentFragment, then hydrates remaining items
+   *   in time-budgeted rAF frames while guarding against stale render generations, index generation changes,
+   *   and view disposal.
+   * - Flushes pending items immediately if the user invokes Cmd+F / Ctrl+F so native find-in-page remains complete.
+   */
+  const createListRenderer = ({
+    container,
+    scope = null,
+    win = null,
+    getKey,
+    getSignature = null,
+    createNode,
+    updateNode = null,
+    initialBatchSize = 48,
+    batchBudgetMs = 8,
+    minBatchSize = 24,
+    maxBatchSize = 120,
+    syncReorderLimit = 120,
+    indexService = null,
+    onStaleIndex = null,
+    onBatchMounted = null,
+    onComplete = null,
+    enableFindFlush = true
+  }) => {
+    if (!container) throw new Error("createListRenderer requires a container element");
+    if (typeof getKey !== "function") throw new Error("createListRenderer requires getKey(item)");
+    if (typeof createNode !== "function") throw new Error("createListRenderer requires createNode(item, index)");
+
+    const doc = container.ownerDocument || (typeof document !== "undefined" ? document : null);
+    const targetWin = win || doc?.defaultView || (typeof window !== "undefined" ? window : null);
+
+    let disposed = false;
+    let renderGen = 0;
+    let pendingRaf = null;
+    let pendingItems = null;
+    let pendingCursor = 0;
+    let pendingIndexGen = null;
+
+    // Live mounted nodes keyed by canonical path
+    const mountedByKey = new Map();
+    // Transient reuse pool active ONLY while a progressive render is in progress
+    let reusePool = new Map();
+
+    // Telemetry counters for testing and benchmarking
+    let stats = {
+      renders: 0,
+      cancelledRenders: 0,
+      staleIndexCancellations: 0,
+      createdNodes: 0,
+      reusedNodes: 0,
+      updatedNodes: 0,
+      flushes: 0,
+      batchesRun: 0
+    };
+
+    const setPendingAttr = active => {
+      if (active) container.setAttribute?.("data-render-pending", "true");
+      else container.removeAttribute?.("data-render-pending");
+    };
+
+    const cancelPendingFrame = () => {
+      if (pendingRaf === null) return;
+      if (scope?.cancelAnimationFrame) scope.cancelAnimationFrame(pendingRaf);
+      else targetWin?.cancelAnimationFrame?.(pendingRaf);
+      pendingRaf = null;
+    };
+
+    const scheduleFrame = fn => {
+      if (scope?.requestAnimationFrame) return scope.requestAnimationFrame(fn);
+      if (targetWin && typeof targetWin.requestAnimationFrame === "function") {
+        return targetWin.requestAnimationFrame(fn);
+      }
+      return setTimeout(fn, 0);
+    };
+
+    const isAlive = myGen => {
+      if (disposed || myGen !== renderGen) return false;
+      if (scope?.isDisposed?.()) return false;
+      if (container.isConnected === false) return false;
+      if (indexService && pendingIndexGen !== null && indexService.getGeneration?.() !== pendingIndexGen) {
+        stats.staleIndexCancellations += 1;
+        return false;
+      }
+      return true;
+    };
+
+    const obtainNode = (item, index, pool) => {
+      const key = getKey(item);
+      const sig = getSignature ? getSignature(item) : "";
+      let node = pool.get(key);
+      if (node) {
+        pool.delete(key);
+        stats.reusedNodes += 1;
+        if (node.__smlSig !== sig) {
+          if (typeof updateNode === "function") {
+            updateNode(node, item, index);
+            node.__smlSig = sig;
+            stats.updatedNodes += 1;
+          } else {
+            node = createNode(item, index);
+            node.__smlKey = key;
+            node.__smlSig = sig;
+            stats.createdNodes += 1;
+          }
+        }
+      } else {
+        node = createNode(item, index);
+        node.__smlKey = key;
+        node.__smlSig = sig;
+        stats.createdNodes += 1;
+      }
+      mountedByKey.set(key, node);
+      return node;
+    };
+
+    const finishRender = () => {
+      cancelPendingFrame();
+      pendingItems = null;
+      pendingCursor = 0;
+      pendingIndexGen = null;
+      // Drop any unconsumed detached nodes immediately so zero detached DOM references are retained
+      reusePool.clear();
+      setPendingAttr(false);
+    };
+
+    const mountRange = (items, start, end, pool) => {
+      const frag = createFragment(doc);
+      for (let i = start; i < end; i++) {
+        const node = obtainNode(items[i], i, pool);
+        frag.appendChild(node);
+      }
+      appendFragment(container, frag);
+      stats.batchesRun += 1;
+    };
+
+    const pumpBatch = myGen => {
+      pendingRaf = null;
+      if (!isAlive(myGen)) {
+        if (!disposed && myGen === renderGen && indexService && pendingIndexGen !== null
+          && indexService.getGeneration?.() !== pendingIndexGen) {
+          finishRender();
+          onStaleIndex?.();
+        }
+        return;
+      }
+      const items = pendingItems;
+      if (!items) {
+        finishRender();
+        return;
+      }
+
+      const tStart = defaultNow();
+      const total = items.length;
+      let cursor = pendingCursor;
+      const frag = createFragment(doc);
+      let mountedThisFrame = 0;
+
+      while (cursor < total) {
+        const node = obtainNode(items[cursor], cursor, reusePool);
+        frag.appendChild(node);
+        cursor += 1;
+        mountedThisFrame += 1;
+        if (mountedThisFrame >= maxBatchSize) break;
+        if (mountedThisFrame >= minBatchSize && (defaultNow() - tStart) >= batchBudgetMs) break;
+      }
+
+      appendFragment(container, frag);
+      pendingCursor = cursor;
+      stats.batchesRun += 1;
+      onBatchMounted?.({ mounted: cursor, total, generation: myGen });
+
+      if (cursor < total) {
+        pendingRaf = scheduleFrame(() => pumpBatch(myGen));
+      } else {
+        finishRender();
+        onComplete?.({ mounted: total, total, generation: myGen });
+      }
+    };
+
+    /**
+     * Synchronously flushes any pending progressive batches into the DOM
+     * (used for Cmd+F find-in-page compatibility and deterministic tests).
+     */
+    const flushAll = () => {
+      if (disposed || !pendingItems || pendingCursor >= pendingItems.length) return false;
+      if (scope?.isDisposed?.() || container.isConnected === false) return false;
+      const myGen = renderGen;
+      if (indexService && pendingIndexGen !== null && indexService.getGeneration?.() !== pendingIndexGen) {
+        stats.staleIndexCancellations += 1;
+        finishRender();
+        onStaleIndex?.();
+        return false;
+      }
+      cancelPendingFrame();
+      const items = pendingItems;
+      mountRange(items, pendingCursor, items.length, reusePool);
+      const total = items.length;
+      stats.flushes += 1;
+      finishRender();
+      onComplete?.({ mounted: total, total, generation: myGen, flushed: true });
+      return true;
+    };
+
+    /**
+     * Renders `items` into `container` with keyed reuse and time-budgeted progressive batching.
+     */
+    const render = (items = [], options = {}) => {
+      if (disposed || scope?.isDisposed?.()) {
+        return { mounted: 0, total: 0, pending: false, generation: renderGen, skipped: true };
+      }
+
+      if (pendingItems && pendingCursor < pendingItems.length) {
+        stats.cancelledRenders += 1;
+      }
+      cancelPendingFrame();
+      renderGen += 1;
+      const myGen = renderGen;
+      stats.renders += 1;
+
+      const list = Array.isArray(items) ? items : [];
+      const total = list.length;
+
+      // Collect all currently reusable nodes (both previously mounted and any leftover from cancelled render)
+      const nextPool = new Map();
+      if (total > 0) {
+        const desiredKeys = new Set();
+        for (let i = 0; i < total; i++) desiredKeys.add(getKey(list[i]));
+        for (const [k, node] of mountedByKey.entries()) {
+          if (desiredKeys.has(k)) nextPool.set(k, node);
+        }
+        for (const [k, node] of reusePool.entries()) {
+          if (desiredKeys.has(k) && !nextPool.has(k)) nextPool.set(k, node);
+        }
+      }
+      mountedByKey.clear();
+      reusePool.clear();
+
+      // Clear container before mounting fresh ordered batch (reused nodes are preserved in nextPool)
+      clearContainer(container);
+
+      if (total === 0) {
+        pendingItems = null;
+        pendingCursor = 0;
+        pendingIndexGen = null;
+        setPendingAttr(false);
+        onComplete?.({ mounted: 0, total: 0, generation: myGen });
+        return { mounted: 0, total: 0, pending: false, generation: myGen };
+      }
+
+      const forceImmediate = options.immediate === true;
+      const allReusable = nextPool.size === total;
+      const firstCount = forceImmediate
+        ? total
+        : (allReusable && total <= syncReorderLimit
+          ? total
+          : Math.min(total, Math.max(1, options.initialBatchSize || initialBatchSize)));
+
+      mountRange(list, 0, firstCount, nextPool);
+      onBatchMounted?.({ mounted: firstCount, total, generation: myGen });
+
+      if (firstCount < total) {
+        pendingItems = list;
+        pendingCursor = firstCount;
+        pendingIndexGen = indexService ? indexService.getGeneration?.() : null;
+        reusePool = nextPool;
+        setPendingAttr(true);
+        pendingRaf = scheduleFrame(() => pumpBatch(myGen));
+        return { mounted: firstCount, total, pending: true, generation: myGen };
+      }
+
+      // Completed synchronously — drop pool immediately
+      nextPool.clear();
+      pendingItems = null;
+      pendingCursor = 0;
+      pendingIndexGen = null;
+      setPendingAttr(false);
+      onComplete?.({ mounted: total, total, generation: myGen });
+      return { mounted: total, total, pending: false, generation: myGen };
+    };
+
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      renderGen += 1;
+      cancelPendingFrame();
+      pendingItems = null;
+      pendingCursor = 0;
+      pendingIndexGen = null;
+      mountedByKey.clear();
+      reusePool.clear();
+      setPendingAttr(false);
+    };
+
+    // Flush pending batches immediately when the user triggers Cmd+F / Ctrl+F
+    if (enableFindFlush && targetWin && typeof targetWin.addEventListener === "function") {
+      const onFindKey = event => {
+        if (disposed || !pendingItems) return;
+        if ((event.metaKey || event.ctrlKey) && String(event.key || "").toLowerCase() === "f") {
+          flushAll();
+        }
+      };
+      if (scope?.addEventListener) {
+        scope.addEventListener(targetWin, "keydown", onFindKey, { capture: true });
+      } else {
+        targetWin.addEventListener("keydown", onFindKey, { capture: true });
+        scope?.addCleanup?.(() => targetWin.removeEventListener("keydown", onFindKey, { capture: true }), "render:find-flush");
+      }
+    }
+
+    if (scope?.addCleanup) {
+      scope.addCleanup(dispose, "render:incremental-list");
+    }
+
+    return {
+      render,
+      flushAll,
+      dispose,
+      isPending: () => Boolean(!disposed && pendingItems && pendingCursor < pendingItems.length),
+      getMountedCount: () => mountedByKey.size,
+      getRetainedPoolSize: () => reusePool.size,
+      getGeneration: () => renderGen,
+      getStats: () => ({ ...stats, mounted: mountedByKey.size, retainedPool: reusePool.size, pending: Boolean(pendingItems) })
+    };
+  };
+
+  const api = Object.freeze({
+    version: MEDIA_RENDER_VERSION,
+    createListRenderer
+  });
+
+  if (typeof window !== "undefined") {
+    if (!window.__mediaLibraryRender || window.__mediaLibraryRender.version !== MEDIA_RENDER_VERSION) {
+      window.__mediaLibraryRender = api;
+    }
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = {
+      MEDIA_RENDER_VERSION,
+      createListRenderer
+    };
+  }
+})();

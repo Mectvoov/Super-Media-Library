@@ -412,6 +412,16 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
         }
         return;
       }
+      if (normalized === "媒体库/视图/渲染") {
+        if (!sharedWindow.__mediaLibraryRender) {
+          const renderMod = require(path.join(REPO_ROOT, "媒体库/视图/渲染/view.js"));
+          sharedWindow.__mediaLibraryRender = Object.freeze({
+            version: renderMod.MEDIA_RENDER_VERSION,
+            createListRenderer: renderMod.createListRenderer
+          });
+        }
+        return;
+      }
       const absJs = path.join(REPO_ROOT, `${normalized}/view.js`);
       if (!fs.existsSync(absJs)) return;
       const subCode = fs.readFileSync(absJs, "utf8");
