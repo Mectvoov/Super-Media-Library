@@ -70,8 +70,8 @@ tests/
 ### 1. 离线单元测试与模拟集成测试（CI 必跑，零 Vault 副作用）
 
 ```sh
-node --test tests/unit/*.test.js
-node --test tests/integration/*.test.js
+node tests/run-offline.js
+git diff --check
 ```
 
 ### 2. 创建独立一次性测试 Vault（破坏性/并发/压力测试前置）
@@ -103,3 +103,13 @@ node tests/live/interactions.live.js --vault "<VaultName>"
 # 豆瓣动漫导入离线会话清理
 node tests/live/douban-import.live.js --vault "<VaultName>"
 ```
+
+### 4. Phase 3.6 Search 性能对比
+
+在校验过的一次性库串行运行下列命令，将规模替换为 500、1000、5000：
+
+```sh
+node tests/bench/obsidian-live.bench.js --renderer-modes --scale 100 --runs 9 --vault sml-disposable-live-vault
+```
+
+结果含首屏、完整挂载与实际卡片构建耗时；1000 / 5000 同时记录 `flushAll()`。10,000 仅运行离线算法基准。见 [原始样本](bench/phase-3.6-search-samples.json)。

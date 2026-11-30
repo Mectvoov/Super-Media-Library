@@ -74,6 +74,10 @@ Obsidian 版本要求 **≥ 1.13.1**（Meta Bind 的下限）。Imagine、Claudi
 
 启用哪些类型由 `媒体库/配置/作品类型.json` 的 `enabled` 决定，类型的定义（标签、颜色、模板、路径）硬编码在 `媒体库/视图/类型/view.js` 的 `MEDIA_TYPE_DEFAULTS`。两处要一起改，并且必须把同文件的 `MEDIA_TYPE_CONTROLLER_VERSION` 加一，否则旧控制器会被缓存、界面不刷新。
 
+## 工程质量门禁
+
+运行 `node tests/run-offline.js`，无需 npm 依赖或 Obsidian。桌面活体与性能验收只使用通过校验的一次性库。详见 [测试说明](tests/README.md) 和 [工程架构与维护](媒体库/说明/工程架构与维护.md)。
+
 ## 约定
 
 - 图片统一放 `媒体库/图库/`；作品 frontmatter 的 `gallery` 只是目录内容的镜像，真实数据以目录为准。
