@@ -1,9 +1,11 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/索引");
+await dv.view("媒体库/视图/渲染");
 await dv.view("媒体库/视图/查询");
 
 const indexController = window.__mediaLibraryIndex;
+const renderController = window.__mediaLibraryRender;
 const queryController = window.__mediaLibraryQuery;
 const viewDoc = dv.container?.ownerDocument || document;
 const viewWin = viewDoc?.defaultView || window;
@@ -105,12 +107,21 @@ const yearFor = page => {
 
 const titleFor = page => page.title || page.file.name;
 
+const coverUrlCache = new Map();
 const coverUrl = page => {
   const raw = page.cover?.path ?? String(page.cover || "");
+  if (!raw) return "";
+  const cacheKey = `${page.file.path}|${raw}`;
+  if (coverUrlCache.has(cacheKey)) return coverUrlCache.get(cacheKey);
   const linkPath = raw.replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0];
-  if (!linkPath) return "";
+  if (!linkPath) {
+    coverUrlCache.set(cacheKey, "");
+    return "";
+  }
   const file = app.metadataCache.getFirstLinkpathDest(linkPath, page.file.path);
-  return file ? app.vault.getResourcePath(file) : "";
+  const resolved = file ? app.vault.getResourcePath(file) : "";
+  coverUrlCache.set(cacheKey, resolved);
+  return resolved;
 };
 
 const progressFor = page => {
@@ -169,12 +180,13 @@ const setAppIcon = (element, name) => {
 };
 
 const indexService = indexController.getForVault(app, viewDoc);
-const snapshot = indexService.getSnapshot({ app, dv, typeMeta: typeMetaById });
-const categoryEntries = snapshot.entries.filter(({ page }) =>
+const selectCategoryEntries = snap => snap.entries.filter(({ page }) =>
   (!meta.type || page.media_type === meta.type)
   && (meta.mode !== "pending" || page.status === "待体验")
   && (meta.mode !== "paused" || page.status === "暂停")
 );
+let snapshot = indexService.getSnapshot({ app, dv, typeMeta: typeMetaById });
+let categoryEntries = selectCategoryEntries(snapshot);
 const allItems = categoryEntries.map(entry => entry.page);
 const browsableTypeDefinitions = typeController?.getBrowsableTypes(allItems)
   || typeDefinitions.filter(item => allItems.some(page => page.media_type === item.id));
@@ -280,23 +292,33 @@ const compareEntries = (a, b) => {
   return (b.addedAtMs - a.addedAtMs) || (b.mtimeMs - a.mtimeMs);
 };
 
-const renderCard = page => {
+const cardSignature = entry => {
+  const { page } = entry;
+  return `${entry.title}|${page.media_type || ""}|${page.status || ""}|${page.rating ?? ""}|${page.release_date || ""}|${plainText(page.cover)}|${page.current_page ?? ""}|${page.page_count ?? ""}|${page.current_episode ?? ""}|${page.episode_count ?? ""}|${page.current_minutes ?? ""}|${page.runtime_minutes ?? ""}|${page.progress_percent ?? ""}|${entry.mtimeMs || 0}`;
+};
+
+const createCardElement = (entry, index = 0) => {
+  const { page } = entry;
   const itemMeta = metaForPage(page);
-  const card = gallery.createEl("a", { cls: `media-category-card internal-link is-${itemMeta.type}` });
+  const title = titleFor(page);
+  const card = viewDoc.createElement("a");
+  card.addClass("media-category-card", "internal-link", `is-${itemMeta.type}`);
   card.setAttr("data-href", page.file.path);
   card.setAttr("href", page.file.path);
-  card.setAttr("aria-label", `打开 ${titleFor(page)}`);
+  card.setAttr("aria-label", `打开 ${title}`);
 
   const cover = card.createDiv({ cls: "media-category-cover" });
   artwork.mount(cover, {
-    url: coverUrl(page), alt: `${titleFor(page)}封面`,
-    label: itemMeta.label, fallbackClass: "media-category-cover-fallback"
+    url: coverUrl(page), alt: `${title}封面`,
+    label: itemMeta.label,
+    fallbackClass: "media-category-cover-fallback",
+    priority: index < 8 ? "high" : "low"
   });
 
   if (page.status === "进行中") cover.createSpan({ cls: "media-category-cover-state", text: itemMeta.active });
 
   const copy = card.createDiv({ cls: "media-category-card-copy" });
-  copy.createDiv({ cls: "media-category-card-title", text: titleFor(page), attr: { title: titleFor(page) } });
+  copy.createDiv({ cls: "media-category-card-title", text: title, attr: { title } });
 
   const genres = toArray(page.genres).map(plainText).filter(Boolean).slice(0, 2);
   const secondary = [yearFor(page), genres.join(" / ")].filter(Boolean).join(" · ");
@@ -323,7 +345,32 @@ const renderCard = page => {
       progressRow.createSpan({ cls: "media-category-progress-label", text: progress.label });
     }
   }
+  return card;
 };
+
+gallery.toggleClass("is-list", state.view === "list");
+
+let initialRender = true;
+const listRenderer = renderController.createListRenderer({
+  container: gallery,
+  scope,
+  win: viewWin,
+  indexService,
+  getKey: entry => entry.path,
+  getSignature: cardSignature,
+  createNode: createCardElement,
+  initialBatchSize: 48,
+  batchBudgetMs: 8,
+  minBatchSize: 24,
+  maxBatchSize: 96,
+  syncReorderLimit: 120,
+  onStaleIndex: () => {
+    if (scope.isDisposed() || !root.isConnected) return;
+    snapshot = indexService.getSnapshot({ app, dv, typeMeta: typeMetaById });
+    categoryEntries = selectCategoryEntries(snapshot);
+    render();
+  }
+});
 
 const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
@@ -338,12 +385,16 @@ const render = () => {
     visible.push(entry);
   }
   if (visible.length > 1) visible.sort(compareEntries);
-  gallery.empty();
   gallery.toggleClass("is-list", state.view === "list");
   empty.toggleClass("is-visible", visible.length === 0);
   const emptyLabel = meta.mode ? "作品" : meta.label;
   empty.setText(state.query ? `没有找到与“${search.value.trim()}”匹配的${emptyLabel}。` : `这里暂时没有${emptyLabel}。`);
-  for (const entry of visible) renderCard(entry.page);
+
+  const batchSize = initialRender && state.scrollTop > 400
+    ? Math.min(160, Math.max(48, Math.ceil(state.scrollTop / 90) + 48))
+    : 48;
+  initialRender = false;
+  listRenderer.render(visible, { initialBatchSize: batchSize });
   persistState();
 };
 
@@ -379,23 +430,21 @@ sort.addEventListener("change", () => {
   render();
 });
 
-gridButton.addEventListener("click", () => {
-  state.view = "grid";
-  gridButton.addClass("is-active");
-  listButton.removeClass("is-active");
-  gridButton.setAttr("aria-pressed", "true");
-  listButton.setAttr("aria-pressed", "false");
-  render();
-});
+// Poster <-> list switch uses pure CSS class toggling without destroying or recreating cards
+const applyViewMode = nextView => {
+  if (state.view === nextView) return;
+  state.view = nextView;
+  const isList = nextView === "list";
+  gridButton.toggleClass("is-active", !isList);
+  listButton.toggleClass("is-active", isList);
+  gridButton.setAttr("aria-pressed", isList ? "false" : "true");
+  listButton.setAttr("aria-pressed", isList ? "true" : "false");
+  gallery.toggleClass("is-list", isList);
+  persistState();
+};
 
-listButton.addEventListener("click", () => {
-  state.view = "list";
-  listButton.addClass("is-active");
-  gridButton.removeClass("is-active");
-  listButton.setAttr("aria-pressed", "true");
-  gridButton.setAttr("aria-pressed", "false");
-  render();
-});
+gridButton.addEventListener("click", () => applyViewMode("grid"));
+listButton.addEventListener("click", () => applyViewMode("list"));
 
 render();
 queryController.bindScroll(root, state, persistState, scope);
