@@ -1,9 +1,11 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/生命周期");
 await dv.view("媒体库/视图/索引");
+await dv.view("媒体库/视图/渲染");
 await dv.view("媒体库/视图/查询");
 
 const indexController = window.__mediaLibraryIndex;
+const renderController = window.__mediaLibraryRender;
 const queryController = window.__mediaLibraryQuery;
 const viewDoc = dv.container?.ownerDocument || document;
 const viewWin = viewDoc?.defaultView || window;
@@ -56,12 +58,21 @@ const yearFor = page => {
   return match ? match[0] : "未知年份";
 };
 
+const coverUrlCache = new Map();
 const coverUrl = page => {
   const raw = page.cover?.path ?? String(page.cover || "");
+  if (!raw) return "";
+  const cacheKey = `${page.file.path}|${raw}`;
+  if (coverUrlCache.has(cacheKey)) return coverUrlCache.get(cacheKey);
   const linkPath = raw.replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0];
-  if (!linkPath) return "";
+  if (!linkPath) {
+    coverUrlCache.set(cacheKey, "");
+    return "";
+  }
   const file = app.metadataCache.getFirstLinkpathDest(linkPath, page.file.path);
-  return file ? app.vault.getResourcePath(file) : "";
+  const resolved = file ? app.vault.getResourcePath(file) : "";
+  coverUrlCache.set(cacheKey, resolved);
+  return resolved;
 };
 
 const addInternalLink = (parent, path, text, cls = "") => {
@@ -87,8 +98,8 @@ const setAppIcon = (element, name, fallback) => {
 };
 
 const indexService = indexController.getForVault(app, viewDoc);
-const snapshot = indexService.getSnapshot({ app, dv, typeMeta });
-const entries = snapshot.entries;
+let snapshot = indexService.getSnapshot({ app, dv, typeMeta });
+let entries = snapshot.entries;
 const mediaPages = entries.map(entry => entry.page);
 const browsableTypeDefinitions = typeController?.getBrowsableTypes(mediaPages)
   || typeDefinitions.filter(type => mediaPages.some(page => page.media_type === type.id));
@@ -256,17 +267,27 @@ const primaryDetailLine = page => {
   return segments.filter(Boolean).join("　");
 };
 
-const renderCard = entry => {
+const cardSignature = entry => {
+  const { page } = entry;
+  const rel = entry.effectiveRelations || {};
+  return `${entry.title}|${plainText(page.original_title)}|${page.media_type || ""}|${page.status || ""}|${entry.rating || 0}|${page.favorite === true ? 1 : 0}|${page.release_date || ""}|${plainText(page.cover)}|${rel.seriesName || ""}|${(rel.collectionNames || []).join(",")}|${entry.mtimeMs || 0}`;
+};
+
+const createCardElement = (entry, index = 0) => {
   const { page } = entry;
   const title = titleFor(page);
-  const card = resultGrid.createEl("a", {
-    cls: `media-search-card internal-link is-${page.media_type || "media"}`,
-    attr: { href: page.file.path, "data-href": page.file.path, "aria-label": `打开 ${title}` }
-  });
+  const card = viewDoc.createElement("a");
+  card.addClass("media-search-card", "internal-link", `is-${page.media_type || "media"}`);
+  card.setAttr("href", page.file.path);
+  card.setAttr("data-href", page.file.path);
+  card.setAttr("aria-label", `打开 ${title}`);
+
   const visual = card.createDiv({ cls: "media-search-cover" });
   artwork.mount(visual, {
     url: coverUrl(page), alt: `${title}封面`,
-    label: typeMeta[page.media_type]?.label, fallbackClass: "media-search-cover-fallback"
+    label: typeMeta[page.media_type]?.label,
+    fallbackClass: "media-search-cover-fallback",
+    priority: index < 8 ? "high" : "low"
   });
 
   const body = card.createDiv({ cls: "media-search-card-body" });
@@ -295,7 +316,30 @@ const renderCard = entry => {
     const detail = body.createDiv({ cls: "media-search-card-detail", text });
     detail.setAttr("title", text);
   }
+  return card;
 };
+
+let initialRender = true;
+const listRenderer = renderController.createListRenderer({
+  container: resultGrid,
+  scope,
+  win: viewWin,
+  indexService,
+  getKey: entry => entry.path,
+  getSignature: cardSignature,
+  createNode: createCardElement,
+  initialBatchSize: 48,
+  batchBudgetMs: 8,
+  minBatchSize: 24,
+  maxBatchSize: 96,
+  syncReorderLimit: 120,
+  onStaleIndex: () => {
+    if (scope.isDisposed() || !root.isConnected) return;
+    snapshot = indexService.getSnapshot({ app, dv, typeMeta });
+    entries = snapshot.entries;
+    render();
+  }
+});
 
 const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
@@ -323,12 +367,16 @@ const render = () => {
     ? `找到 ${visible.length} 部与“${searchInput.value.trim()}”匹配的作品`
     : `显示 ${visible.length} 部作品`);
 
-  resultGrid.empty();
   empty.toggleClass("is-visible", visible.length === 0);
   empty.setText(state.query
     ? `没有找到同时包含这些线索的作品：${searchInput.value.trim()}`
     : "当前筛选条件下没有作品。");
-  for (const entry of visible) renderCard(entry);
+
+  const batchSize = initialRender && state.scrollTop > 400
+    ? Math.min(160, Math.max(48, Math.ceil(state.scrollTop / 90) + 48))
+    : 48;
+  initialRender = false;
+  listRenderer.render(visible, { initialBatchSize: batchSize });
   persistState();
 };
 
