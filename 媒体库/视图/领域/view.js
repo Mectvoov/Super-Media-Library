@@ -239,7 +239,7 @@
       };
 
       if (options.skipLock) return executeUpdate();
-      return runFileWrite(vaultName, file.path, executeUpdate, { lockScope: options.lockScope });
+      return api.runFileWrite(vaultName, file.path, executeUpdate, { lockScope: options.lockScope });
     };
 
     // Multi-file transactional batch with deterministic lock order and conditional CAS rollback.
@@ -251,7 +251,7 @@
       const checkHint = options.checkHint || "相关属性";
       const paths = list.map(change => change?.file?.path).filter(Boolean);
 
-      return runMultiFileWrite(vaultName, paths, async () => {
+      return api.runMultiFileWrite(vaultName, paths, async () => {
         const attempted = [];
         try {
           for (const change of list) {
@@ -326,9 +326,10 @@
             ...conflicts.map(c => `${c.label}（${c.field} 存在并发新修改，已保留新值）`),
             ...rollbackFailures.map(f => `${f.label}（恢复写入失败）`)
           ];
+          const reasonPrefix = error?.userMessage || failureLabel;
           wrapped.userMessage = unresolvedLabels.length
-            ? `${failureLabel}，部分项目未能自动撤销：${unresolvedLabels.join("、")}。请检查${checkHint}`
-            : `${failureLabel}，本次修改已全部撤销`;
+            ? `${reasonPrefix}，部分项目未能自动撤销：${unresolvedLabels.join("、")}。请检查${checkHint}`
+            : `${reasonPrefix}，本次修改已全部撤销`;
           throw wrapped;
         }
       }, { lockScope: options.lockScope });
@@ -338,14 +339,14 @@
       if (!file?.path?.startsWith("媒体库/记录/") || file.extension !== "md") {
         return Promise.reject(new Error("只能在体验记录中保存心得"));
       }
-      return runFileWrite(app.vault.getName(), file.path, () => app.fileManager.processFrontMatter(file, fm => {
+      return api.runFileWrite(app.vault.getName(), file.path, () => app.fileManager.processFrontMatter(file, fm => {
         if (fm.note_type !== "media_experience") throw new Error("当前文件不是体验记录");
         if (String(fm.reflection || "") !== expected) throw new Error("心得已在其他窗口修改，请重新打开记录后合并内容");
         fm.reflection = next;
       }));
     };
 
-    return {
+    const api = {
       version: DOMAIN_VERSION,
       progressConfigs,
       numberFrom,
@@ -364,6 +365,7 @@
       _debugQueueSize: () => queues.size,
       _debugHeldSize: () => syncHeldKeys.size
     };
+    return api;
   };
 
   if (typeof window !== "undefined") {

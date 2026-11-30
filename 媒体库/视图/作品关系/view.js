@@ -1,3 +1,8 @@
+await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/关系");
+
+const domain = window.__mediaLibraryDomain;
+const relationService = window.__mediaLibraryRelations;
 const page = dv.current();
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
 const typeLabels = Object.fromEntries((typeController?.getTypes() || []).map(type => [type.id, type.label]));
@@ -103,122 +108,7 @@ const inheritedCollections = () => {
   return seriesGroup ? normalizeLinks(seriesGroup.collections, groupFor, group => `[[${group.file.name}]]`) : [];
 };
 
-const writeRelations = async updater => {
-  if (!workFile) throw new Error("没有找到当前作品文件");
-  await app.fileManager.processFrontMatter(workFile, updater);
-};
-
-const cloneValue = value => {
-  if (Array.isArray(value)) return value.map(cloneValue);
-  if (value && typeof value === "object") return { ...value };
-  return value;
-};
-
-const snapshotField = (frontmatter, field) => ({
-  exists: Object.prototype.hasOwnProperty.call(frontmatter, field),
-  value: cloneValue(frontmatter[field])
-});
-
-const restoreField = (frontmatter, field, snapshot) => {
-  if (snapshot.exists) frontmatter[field] = cloneValue(snapshot.value);
-  else delete frontmatter[field];
-};
-
-const applyFrontmatterBatch = async (changes, failureLabel) => {
-  const attempted = [];
-  try {
-    for (const change of changes) {
-      let record = null;
-      try {
-        await app.fileManager.processFrontMatter(change.file, frontmatter => {
-          record = { change, snapshot: snapshotField(frontmatter, change.field) };
-          change.update(frontmatter);
-        });
-      } catch (error) {
-        if (record) attempted.push(record);
-        throw error;
-      }
-      attempted.push(record);
-    }
-  } catch (error) {
-    const rollbackFailures = [];
-    for (const record of [...attempted].reverse()) {
-      try {
-        await app.fileManager.processFrontMatter(record.change.file, frontmatter => {
-          restoreField(frontmatter, record.change.field, record.snapshot);
-        });
-      } catch (rollbackError) {
-        rollbackFailures.push(record.change.label);
-        console.error(`恢复「${record.change.label}」失败`, rollbackError);
-      }
-    }
-
-    const wrapped = new Error(failureLabel);
-    wrapped.cause = error;
-    wrapped.userMessage = rollbackFailures.length
-      ? `${failureLabel}，自动恢复未完成：${rollbackFailures.join("、")}。请检查这些作品的“相关作品”属性`
-      : `${failureLabel}，本次修改已撤销`;
-    throw wrapped;
-  }
-};
-
-const setRelatedWorks = async nextRelated => {
-  const currentWork = allWorks.find(work => work.file.path === page.file.path);
-  if (!currentWork) throw new Error("没有在媒体库中找到当前作品");
-
-  const before = currentRelated.map(workFor).filter(Boolean);
-  const after = nextRelated.map(workFor).filter(Boolean);
-  const beforePaths = new Set(before.map(work => work.file.path));
-  const afterPaths = new Set(after.map(work => work.file.path));
-  const changes = [];
-
-  if (!workFile) throw new Error("没有找到当前作品文件");
-  changes.push({
-    file: workFile,
-    field: "related",
-    label: currentWork.title || currentWork.file.name,
-    next: after.map(workLink),
-    update: frontmatter => { frontmatter.related = after.map(workLink); }
-  });
-
-  for (const target of after) {
-    if (beforePaths.has(target.file.path)) continue;
-    const targetFile = app.vault.getFileByPath(target.file.path);
-    if (!targetFile) throw new Error(`没有找到作品文件：${target.file.path}`);
-    const change = {
-      file: targetFile,
-      field: "related",
-      label: target.title || target.file.name,
-      update: null
-    };
-    change.update = frontmatter => {
-      const next = normalizeLinks(frontmatter.related, workFor, workLink)
-        .filter(value => !matchesWork(value, currentWork));
-      next.push(workLink(currentWork));
-      frontmatter.related = next;
-    };
-    changes.push(change);
-  }
-  for (const target of before) {
-    if (afterPaths.has(target.file.path)) continue;
-    const targetFile = app.vault.getFileByPath(target.file.path);
-    if (!targetFile) throw new Error(`没有找到作品文件：${target.file.path}`);
-    const change = {
-      file: targetFile,
-      field: "related",
-      label: target.title || target.file.name,
-      update: null
-    };
-    change.update = frontmatter => {
-      frontmatter.related = normalizeLinks(frontmatter.related, workFor, workLink)
-        .filter(value => !matchesWork(value, currentWork));
-    };
-    changes.push(change);
-  }
-
-  await applyFrontmatterBatch(changes, "相关作品保存失败");
-  currentRelated = after.map(workLink);
-};
+const currentWorkPage = () => allWorks.find(work => work.file.path === page.file.path) || page;
 
 const openPicker = ({ kind, options, excluded = [], onChoose }) => {
   const excludedPaths = new Set(excluded.map(linkPath));
@@ -403,8 +293,8 @@ const render = () => {
       value: currentSeries,
       kind: "系列",
       onRemove: async () => {
-        await writeRelations(frontmatter => { frontmatter.series = ""; });
-        currentSeries = "";
+        const result = await relationService.setWorkSeries({ app, domain, workFile, seriesGroup: null });
+        currentSeries = result.series;
         render();
         if (typeof Notice === "function") new Notice("已清除系列");
       }
@@ -421,11 +311,8 @@ const render = () => {
     kind: "系列",
     options: seriesOptions,
     onChoose: async group => {
-      const value = `[[${group.file.name}]]`;
-      await writeRelations(frontmatter => {
-        frontmatter.series = value;
-      });
-      currentSeries = value;
+      const result = await relationService.setWorkSeries({ app, domain, workFile, seriesGroup: group });
+      currentSeries = result.series;
       render();
       if (typeof Notice === "function") new Notice(`已设置系列「${group.title || group.file.name}」`);
     }
@@ -461,9 +348,14 @@ const render = () => {
         value: collection,
         kind: "合集",
         onRemove: async () => {
-          const next = currentCollections.filter(value => linkPath(value) !== linkPath(collection));
-          await writeRelations(frontmatter => { frontmatter.collections = next.map(value => `[[${plainText(value)}]]`); });
-          currentCollections = next;
+          const result = await relationService.removeDirectCollection({
+            app,
+            domain,
+            workFile,
+            targetLink: collection,
+            allGroups: groups
+          });
+          currentCollections = result.collections;
           render();
           if (typeof Notice === "function") new Notice(`已移除合集「${plainText(collection)}」`);
         }
@@ -482,10 +374,14 @@ const render = () => {
     options: collectionOptions,
     excluded: currentCollections,
     onChoose: async group => {
-      const value = `[[${group.file.name}]]`;
-      const next = [...currentCollections, value];
-      await writeRelations(frontmatter => { frontmatter.collections = next.map(item => `[[${plainText(item)}]]`); });
-      currentCollections = next;
+      const result = await relationService.addDirectCollection({
+        app,
+        domain,
+        workFile,
+        collectionGroup: group,
+        allGroups: groups
+      });
+      currentCollections = result.collections;
       render();
       if (typeof Notice === "function") new Notice(`已添加合集「${group.title || group.file.name}」`);
     }
@@ -501,8 +397,15 @@ const render = () => {
         value: related,
         onRemove: async () => {
           const target = workFor(related);
-          const next = currentRelated.filter(value => !target || !matchesWork(value, target));
-          await setRelatedWorks(next);
+          const result = await relationService.removeRelatedWork({
+            app,
+            domain,
+            sourceWork: currentWorkPage(),
+            targetWork: target,
+            targetLink: related,
+            allWorks
+          });
+          currentRelated = result.related;
           render();
           if (typeof Notice === "function") new Notice(`已双向移除相关作品「${target?.title || plainText(related)}」`);
         }
@@ -523,8 +426,14 @@ const render = () => {
       .sort((left, right) => String(left.title || left.file.name).localeCompare(String(right.title || right.file.name), "zh-Hans-CN")),
     excluded: currentRelated,
     onChoose: async work => {
-      const next = [...currentRelated, workLink(work)];
-      await setRelatedWorks(next);
+      const result = await relationService.addRelatedWork({
+        app,
+        domain,
+        sourceWork: currentWorkPage(),
+        targetWork: work,
+        allWorks
+      });
+      currentRelated = result.related;
       render();
       if (typeof Notice === "function") new Notice(`已双向关联「${work.title || work.file.name}」`);
     }

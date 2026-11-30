@@ -1,7 +1,10 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/关系");
 await dv.view("媒体库/视图/删除");
 
+const domain = window.__mediaLibraryDomain;
+const relationService = window.__mediaLibraryRelations;
 const page = dv.current();
 
 if (!page || page.note_type !== "media_collection") {
@@ -31,60 +34,6 @@ const toArray = value => {
 
 const showNotice = message => {
   if (typeof Notice === "function") new Notice(message);
-};
-
-const cloneValue = value => {
-  if (Array.isArray(value)) return value.map(cloneValue);
-  if (value && typeof value === "object") return { ...value };
-  return value;
-};
-
-const snapshotField = (frontmatter, field) => ({
-  exists: Object.prototype.hasOwnProperty.call(frontmatter, field),
-  value: cloneValue(frontmatter[field])
-});
-
-const restoreField = (frontmatter, field, snapshot) => {
-  if (snapshot.exists) frontmatter[field] = cloneValue(snapshot.value);
-  else delete frontmatter[field];
-};
-
-const applyFrontmatterBatch = async (changes, failureLabel, checkHint) => {
-  const attempted = [];
-  try {
-    for (const change of changes) {
-      let record = null;
-      try {
-        await app.fileManager.processFrontMatter(change.file, frontmatter => {
-          record = { change, snapshot: snapshotField(frontmatter, change.field) };
-          change.update(frontmatter);
-        });
-      } catch (error) {
-        if (record) attempted.push(record);
-        throw error;
-      }
-      attempted.push(record);
-    }
-  } catch (error) {
-    const rollbackFailures = [];
-    for (const record of [...attempted].reverse()) {
-      try {
-        await app.fileManager.processFrontMatter(record.change.file, frontmatter => {
-          restoreField(frontmatter, record.change.field, record.snapshot);
-        });
-      } catch (rollbackError) {
-        rollbackFailures.push(record.change.label);
-        console.error(`恢复「${record.change.label}」失败`, rollbackError);
-      }
-    }
-
-    const wrapped = new Error(failureLabel);
-    wrapped.cause = error;
-    wrapped.userMessage = rollbackFailures.length
-      ? `${failureLabel}，自动恢复未完成：${rollbackFailures.join("、")}。请检查${checkHint}`
-      : `${failureLabel}，本次修改已全部撤销`;
-    throw wrapped;
-  }
 };
 
 const plainText = value => {
@@ -470,31 +419,15 @@ const openManageSeriesModal = () => {
     confirm.setText("正在保存…");
     setModalSaving(true);
     try {
-      const changes = [];
-      for (const group of seriesGroups) {
-        const wasLinked = initiallyLinked.has(group.file.path);
-        const shouldLink = selected.has(group.file.path);
-        if (wasLinked === shouldLink) continue;
-        const seriesFile = app.vault.getFileByPath(group.file.path);
-        if (!seriesFile) {
-          const missing = new Error(`没有找到系列文件：${group.file.path}`);
-          missing.userMessage = `无法保存：没有找到系列「${group.title || group.file.name}」的文件`;
-          throw missing;
-        }
-        changes.push({
-          file: seriesFile,
-          field: "collections",
-          label: group.title || group.file.name,
-          update: frontmatter => {
-            const existing = Array.isArray(frontmatter.collections)
-              ? [...frontmatter.collections]
-              : (frontmatter.collections ? [frontmatter.collections] : []);
-            const withoutCurrent = existing.filter(value => !pointsToCurrent(value));
-            frontmatter.collections = shouldLink ? [...withoutCurrent, currentGroupLink] : withoutCurrent;
-          }
-        });
-      }
-      await applyFrontmatterBatch(changes, "合集包含的系列保存失败", "这些系列的“所属合集”属性");
+      const seriesChanges = seriesGroups
+        .filter(group => initiallyLinked.has(group.file.path) !== selected.has(group.file.path))
+        .map(group => ({ group, shouldLink: selected.has(group.file.path) }));
+      await relationService.updateCollectionSeries({
+        app,
+        domain,
+        collectionPage: page,
+        seriesChanges
+      });
       setModalSaving(false);
       closeModal();
       showNotice(`已更新合集「${title}」包含的系列`);
@@ -670,35 +603,19 @@ const openAddWorksModal = () => {
     setModalSaving(true);
 
     try {
-      const changes = [];
-      for (const path of [...selected]) {
-        const workFile = app.vault.getFileByPath(path);
-        const work = allWorks.find(candidate => candidate.file.path === path);
-        if (!workFile) {
-          const missing = new Error(`没有找到作品文件：${path}`);
-          missing.userMessage = `无法添加：没有找到作品「${work?.title || work?.file.name || path}」的文件`;
-          throw missing;
-        }
-        changes.push({
-          file: workFile,
-          field: isSeries ? "series" : "collections",
-          label: work?.title || work?.file.name || path,
-          update: frontmatter => {
-            if (isSeries) {
-              frontmatter.series = currentGroupLink;
-            } else {
-              const existing = Array.isArray(frontmatter.collections)
-                ? [...frontmatter.collections]
-                : (frontmatter.collections ? [frontmatter.collections] : []);
-              if (!existing.some(pointsToCurrent)) existing.push(currentGroupLink);
-              frontmatter.collections = existing;
-            }
-          }
-        });
-      }
-      await applyFrontmatterBatch(changes, `添加作品到${kind}失败`, `这些作品的“${isSeries ? "系列" : "直接加入"}”属性`);
+      const selectedWorks = [...selected].map(path => (
+        allWorks.find(candidate => candidate.file.path === path)
+        || { file: { path, name: plainText(path) }, title: plainText(path) }
+      ));
+      const { applied } = await relationService.addWorksToGroup({
+        app,
+        domain,
+        groupPage: page,
+        isSeries,
+        works: selectedWorks
+      });
 
-      showNotice(`已将 ${changes.length} 部作品添加到${kind}「${title}」`);
+      showNotice(`已将 ${applied} 部作品添加到${kind}「${title}」`);
       setModalSaving(false);
       closeModal();
     } catch (error) {
@@ -865,34 +782,18 @@ const openManageMembersModal = () => {
     if (!selected.size || isSaving) return;
     setModalSaving(true);
     try {
-      const changes = [];
-      for (const path of [...selected]) {
-        const member = members.find(candidate => candidate.file.path === path);
-        const workFile = app.vault.getFileByPath(path);
-        if (!workFile) {
-          const missing = new Error(`没有找到作品文件：${path}`);
-          missing.userMessage = `无法移出：没有找到作品「${member?.title || member?.file.name || path}」的文件`;
-          throw missing;
-        }
-        changes.push({
-          file: workFile,
-          field: isSeries ? "series" : "collections",
-          label: member?.title || member?.file.name || path,
-          update: frontmatter => {
-            if (isSeries) {
-              if (pointsToCurrent(frontmatter.series)) frontmatter.series = "";
-              return;
-            }
-            const existing = Array.isArray(frontmatter.collections)
-              ? [...frontmatter.collections]
-              : (frontmatter.collections ? [frontmatter.collections] : []);
-            frontmatter.collections = existing.filter(value => !pointsToCurrent(value));
-          }
-        });
-      }
-
-      await applyFrontmatterBatch(changes, `从${kind}移出作品失败`, `这些作品的“${isSeries ? "系列" : "直接加入"}”属性`);
-      showNotice(`已从${kind}「${title}」移出 ${changes.length} 部作品`);
+      const selectedWorks = [...selected].map(path => (
+        members.find(candidate => candidate.file.path === path)
+        || { file: { path, name: plainText(path) }, title: plainText(path) }
+      ));
+      const { applied } = await relationService.removeWorksFromGroup({
+        app,
+        domain,
+        groupPage: page,
+        isSeries,
+        works: selectedWorks
+      });
+      showNotice(`已从${kind}「${title}」移出 ${applied} 部作品`);
       setModalSaving(false);
       closeModal();
     } catch (error) {

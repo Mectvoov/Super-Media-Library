@@ -335,6 +335,13 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
         }
         return;
       }
+      if (normalized === "媒体库/视图/关系") {
+        if (!sharedWindow.__mediaLibraryRelations) {
+          const { createRelationshipService } = require(path.join(REPO_ROOT, "媒体库/视图/关系/view.js"));
+          sharedWindow.__mediaLibraryRelations = createRelationshipService();
+        }
+        return;
+      }
       const absJs = path.join(REPO_ROOT, `${normalized}/view.js`);
       if (!fs.existsSync(absJs)) return;
       const subCode = fs.readFileSync(absJs, "utf8");
