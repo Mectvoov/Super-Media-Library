@@ -37,6 +37,8 @@ const scale = Number(args.scale || 100);
 const runs = Number(args.runs || (scale <= 1000 ? 7 : 5));
 const withCovers = args["with-covers"] !== false && args["with-covers"] !== "false";
 const rendererModes = args["renderer-modes"] === true;
+const reviewOnly = args["review-only"] === true;
+assert.ok(!reviewOnly || !rendererModes, "--review-only and --renderer-modes are mutually exclusive");
 assert.ok(Number.isSafeInteger(scale) && scale > 0 && scale <= 5000, "--scale must be an integer between 1 and 5000");
 assert.ok(Number.isSafeInteger(runs) && runs > 0, "--runs must be a positive integer");
 const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
@@ -50,6 +52,7 @@ const js = `(async () => {
   const N = ${scale};
   const RUNS = ${runs};
   const RENDERER_MODES = ${rendererModes};
+  const REVIEW_ONLY = ${reviewOnly};
   const WITH_COVERS = ${JSON.stringify(withCovers)};
   const PNG_B64 = ${JSON.stringify(TINY_PNG_BASE64)};
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -236,6 +239,46 @@ const js = `(async () => {
       window.localStorage.removeItem("media-library-category:" + vn + ":全部作品");
     } catch {}
 
+    // Observe the same card selector before opening the note. An 8ms setTimeout
+    // poll may not run until tens of ms after the card has already been painted.
+    const observePreviewPaint = (leaf, cardSel) => {
+      const host = leaf.containerEl;
+      let first = null, second = null, timer = null;
+      let stop;
+      const ready = new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+          const preview = host.querySelector(".markdown-preview-view");
+          if (!preview?.isConnected || !preview.querySelector(cardSel)) return;
+          observer.disconnect();
+          first = requestAnimationFrame(() => {
+            second = requestAnimationFrame(() => {
+              if (document.hidden || !preview.isConnected || !preview.querySelector(cardSel)) {
+                stop();
+                reject(new Error("Review preview disconnected or became hidden before paint"));
+                return;
+              }
+              const time = performance.now();
+              const count = preview.querySelectorAll("*").length;
+              stop();
+              resolve({ preview, time, count, pending: !!preview.querySelector("[data-render-pending='true']") });
+            });
+          });
+        });
+        stop = () => {
+          observer.disconnect();
+          if (first !== null) cancelAnimationFrame(first);
+          if (second !== null) cancelAnimationFrame(second);
+          clearTimeout(timer);
+        };
+        observer.observe(host, { childList: true, subtree: true });
+        timer = setTimeout(() => {
+          stop();
+          reject(new Error("No painted Review record before timeout"));
+        }, 30000);
+      });
+      return { ready, stop: () => stop() };
+    };
+
     // Helper: open a view and capture BOTH first-usable AND complete-render timings + DOM/img stats
     const measurePageOpen = async (notePath, cardSel, expectedCompleteCount, runsCount) => {
       const firstUsableTimes = [];
@@ -248,25 +291,43 @@ const js = `(async () => {
       for (let r = 0; r < runsCount; r++) {
         const leaf = app.workspace.getLeaf("tab");
         openedLeaves.push(leaf);
+        const isReview = cardSel === ".media-review-record";
+        if (isReview && document.hidden) throw new Error("Review benchmark requires a visible Obsidian window");
         const t0 = performance.now();
-        await leaf.openFile(f, { state: { mode: "preview" } });
-
-        // First usable: first batch of cards (or target selector) painted
-        const pv = await waitFor(() => {
-          const el = leaf.view?.containerEl?.querySelector(".markdown-preview-view");
-          if (!el) return null;
-          const cards = el.querySelectorAll(cardSel);
-          return cards.length > 0 ? el : null;
-        }, 30000, 8);
-        await nextPaint();
-        const tFirst = performance.now() - t0;
+        let pv, tFirst, firstCount, hadPending;
+        if (isReview) {
+          const observer = observePreviewPaint(leaf, cardSel);
+          try {
+            const [, stage] = await Promise.all([
+              leaf.openFile(f, { active: true, state: { mode: "preview" } }),
+              observer.ready
+            ]);
+            pv = stage.preview;
+            tFirst = stage.time - t0;
+            firstCount = stage.count;
+            hadPending = stage.pending;
+          } finally {
+            observer.stop();
+          }
+        } else {
+          await leaf.openFile(f, { state: { mode: "preview" } });
+          pv = await waitFor(() => {
+            const el = leaf.view?.containerEl?.querySelector(".markdown-preview-view");
+            return el?.querySelector(cardSel) ? el : null;
+          }, 30000, 8);
+          await nextPaint();
+          tFirst = performance.now() - t0;
+          firstCount = pv?.querySelectorAll("*").length;
+          hadPending = !!pv?.querySelector("[data-render-pending='true']");
+        }
         firstUsableTimes.push(tFirst);
-        if (pv) firstDomCounts.push(pv.querySelectorAll("*").length);
+        if (pv) firstDomCounts.push(firstCount);
 
         // Complete render: only wait further if progressive rendering is actually still pending
         let tComplete = tFirst;
-        if (pv && pv.querySelector("[data-render-pending='true']")) {
-          await waitFor(() => !pv.querySelector("[data-render-pending='true']"), 60000, 16);
+        if (hadPending) {
+          const settled = await waitFor(() => !pv.querySelector("[data-render-pending='true']"), 60000, 16);
+          if (isReview && !settled) throw new Error("Review hydration did not finish");
           await nextPaint();
           tComplete = performance.now() - t0;
         }
@@ -290,7 +351,8 @@ const js = `(async () => {
         completeRender: stats(completeTimes),
         firstDomNodes: firstDomCounts[firstDomCounts.length - 1] || 0,
         finalDomNodes: finalDomCounts[finalDomCounts.length - 1] || 0,
-        images: imgStats
+        images: imgStats,
+        firstUsableBoundary: cardSel === ".media-review-record" ? "observer-first-record + 2 rAF" : "poll-first-card + 2 rAF"
       };
     };
 
@@ -372,6 +434,11 @@ const js = `(async () => {
     };
     if (RENDERER_MODES) {
       results.metrics.rendererModes = await measureRendererModes();
+    } else if (REVIEW_ONLY) {
+      results.reviewEnvironment = { visible: !document.hidden, width: innerWidth, height: innerHeight, dpr: devicePixelRatio,
+        frozenCss: app.customCss.enabledSnippets.has("media-library") };
+      if (!results.reviewEnvironment.frozenCss) throw new Error("Review benchmark requires media-library CSS");
+      results.metrics.reviewOpen = await measurePageOpen("媒体库/导航/回顾.md", ".media-review-record", 1, RUNS);
     } else {
     // 2. Search open + interactive benchmarks (typing, filtering, sorting, scrolling)
     results.metrics.searchOpen = await measurePageOpen("媒体库/导航/搜索.md", ".media-search-card", N, RUNS);
