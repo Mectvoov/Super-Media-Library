@@ -169,6 +169,7 @@ const renderThumb = (parent, group, cls, members = [], mode = "cover") => {
     image.setAttr("src", cover);
     image.setAttr("alt", "");
     image.setAttr("loading", "lazy");
+    image.setAttr("decoding", "async");
   } else {
     visual.createSpan({ text: group.collection_kind === "series" ? "系列" : "合集" });
   }
@@ -299,6 +300,7 @@ const renderWorkStrip = (section, works, emptyText) => {
       image.setAttr("src", cover);
       image.setAttr("alt", titleOf(work));
       image.setAttr("loading", "lazy");
+      image.setAttr("decoding", "async");
     } else {
       link.createSpan({ text: titleOf(work) });
     }

@@ -1,5 +1,21 @@
 await dv.view("媒体库/视图/主题");
+await dv.view("媒体库/视图/生命周期");
+await dv.view("媒体库/视图/索引");
+await dv.view("媒体库/视图/渲染");
+await dv.view("媒体库/视图/作品卡片");
 await dv.view("媒体库/视图/健康规则");
+
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = window.__mediaLibraryLifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "media-review",
+  win: viewWin
+});
+const indexController = window.__mediaLibraryIndex;
+const renderController = window.__mediaLibraryRender;
+const artwork = window.__mediaLibraryCardArtwork;
 
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
 const typeDefinitions = typeController?.getTypes() || [];
@@ -8,13 +24,6 @@ const typeMeta = Object.fromEntries(typeDefinitions.map(type => [type.id, type])
 const resultMeta = {
   completed: { label: "已完成", cls: "is-completed" },
   abandoned: { label: "已弃置", cls: "is-abandoned" }
-};
-
-const toArray = value => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  if (typeof value.array === "function") return value.array();
-  return [value];
 };
 
 const plainText = value => {
@@ -68,24 +77,36 @@ const setAppIcon = (element, name, fallback) => {
   element.setText(fallback);
 };
 
+const coverUrlCache = new Map();
 const coverUrl = page => {
   if (!page?.file) return "";
   const raw = page.cover?.path ?? String(page.cover || "");
+  if (!raw) return "";
+  const cacheKey = `${page.file.path}|${raw}`;
+  if (coverUrlCache.has(cacheKey)) return coverUrlCache.get(cacheKey);
   const path = raw.replace(/^\[\[/, "").replace(/\]\]$/, "").split("|")[0];
-  if (!path) return "";
+  if (!path) {
+    coverUrlCache.set(cacheKey, "");
+    return "";
+  }
   const file = app.metadataCache.getFirstLinkpathDest(path, page.file.path);
-  return file ? app.vault.getResourcePath(file) : "";
+  const resolved = file ? app.vault.getResourcePath(file) : "";
+  coverUrlCache.set(cacheKey, resolved);
+  return resolved;
 };
 
 const currentYear = new Date().getFullYear();
-const workPages = dv.pages('"媒体库/作品"')
-  .where(page => page.note_type === "media")
-  .array();
+const indexService = indexController?.getForVault?.(app, viewDoc) || null;
+const sharedSnapshot = indexService ? indexService.getSnapshot({ app, dv, typeMeta }) : null;
+const workPages = sharedSnapshot
+  ? sharedSnapshot.entries.map(entry => entry.page)
+  : dv.pages('"媒体库/作品"').where(page => page.note_type === "media").array();
 const allRecordPages = dv.pages('"媒体库/记录"')
   .where(page => page.note_type === "media_experience")
   .array();
 const orphanCount = window.__mediaLibraryHealth.inspect(workPages, allRecordPages)
   .filter(issue => issue.code === "orphan-record").length;
+
 const workByPath = new Map();
 for (const page of workPages) {
   workByPath.set(page.file.path.replace(/\.md$/i, ""), page);
@@ -132,14 +153,33 @@ const verifiedRecords = allRecordPages
   })
   .filter(item => item.year > 0 && item.work);
 
+// Pre-group and pre-sort verified records by year once
+const recordsByYear = new Map();
+const usedTypes = new Set();
+for (const item of verifiedRecords) {
+  usedTypes.add(item.type);
+  let bucket = recordsByYear.get(item.year);
+  if (!bucket) {
+    bucket = [];
+    recordsByYear.set(item.year, bucket);
+  }
+  bucket.push(item);
+}
+for (const bucket of recordsByYear.values()) {
+  bucket.sort((a, b) => (b.endedAt || "").localeCompare(a.endedAt || "") || b.index - a.index);
+}
+
+const ongoingCurrentYear = workPages.filter(page => page.status === "进行中" || page.status === "暂停");
+
 const reviewTypeIds = typeDefinitions
-  .filter(type => typeController?.isEnabled(type.id) || verifiedRecords.some(item => item.type === type.id))
+  .filter(type => typeController?.isEnabled(type.id) || usedTypes.has(type.id))
   .map(type => type.id);
 
 const availableYears = [...new Set([
   currentYear,
-  ...verifiedRecords.map(item => item.year)
+  ...recordsByYear.keys()
 ])].sort((a, b) => b - a);
+const ascendingYears = [...availableYears].sort((a, b) => a - b);
 
 const state = {
   year: availableYears.includes(currentYear) ? currentYear : availableYears[0],
@@ -184,12 +224,14 @@ const titleForExperience = item => {
   return `第 ${item.index} 次${labels[item.type] || "体验"}`;
 };
 
+const monthCountLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
+
 const root = dv.container.createDiv({ cls: "media-review-app" });
 const header = root.createDiv({ cls: "media-review-header" });
 const heading = header.createDiv({ cls: "media-review-heading" });
 addInternalLink(heading, "媒体库/首页", "← 媒体库", "media-review-back");
 const headingLine = heading.createDiv({ cls: "media-review-heading-line" });
-headingLine.createEl("h1", { text: `${state.year} 回顾` });
+const headingTitle = headingLine.createEl("h1", { text: `${state.year} 回顾` });
 headingLine.createSpan({ cls: "media-review-heading-note", text: "只统计已经确认年份的体验记录" });
 
 const yearNav = header.createDiv({ cls: "media-review-year-nav" });
@@ -211,31 +253,6 @@ setAppIcon(newerButton, "chevron-right", "›");
 
 const content = root.createDiv({ cls: "media-review-content" });
 
-const changeYear = direction => {
-  const ascending = [...availableYears].sort((a, b) => a - b);
-  const currentIndex = ascending.indexOf(state.year);
-  const next = ascending[currentIndex + direction];
-  if (!next) return;
-  state.year = next;
-  state.month = 0;
-  state.type = "all";
-  state.result = "all";
-  state.rating = "all";
-  yearSelect.value = String(next);
-  render();
-};
-
-olderButton.addEventListener("click", () => changeYear(-1));
-newerButton.addEventListener("click", () => changeYear(1));
-yearSelect.addEventListener("change", event => {
-  state.year = Number(event.target.value);
-  state.month = 0;
-  state.type = "all";
-  state.result = "all";
-  state.rating = "all";
-  render();
-});
-
 const sectionTitle = (parent, title, subtitle = "") => {
   const row = parent.createDiv({ cls: "media-review-section-title" });
   row.createEl("h2", { text: title });
@@ -243,37 +260,213 @@ const sectionTitle = (parent, title, subtitle = "") => {
   return row;
 };
 
-const render = () => {
+// Active section handles & sub-renderers scoped to the currently selected year
+let activeYearRenderers = [];
+let currentYearRecords = [];
+let monthButtons = [];
+let clearMonthButton = null;
+let recordsEmptyEl = null;
+let recordsRenderer = null;
+let recordsSectionEl = null;
+
+const disposeYearRenderers = () => {
+  for (const r of activeYearRenderers.splice(0)) {
+    try { r.dispose(); } catch {}
+  }
+  recordsRenderer = null;
+};
+scope.addCleanup(disposeYearRenderers, "review:sub-renderers");
+
+const syncMonthButtons = () => {
+  for (let m = 1; m <= 12; m++) {
+    const btn = monthButtons[m];
+    if (btn) btn.toggleClass("is-active", state.month === m);
+  }
+  if (clearMonthButton) {
+    clearMonthButton.hidden = !state.month;
+    if (state.month) clearMonthButton.setText(`${state.month} 月 ×`);
+  }
+};
+
+const createHighlightCard = (item, index = 0) => {
+  const card = viewDoc.createElement("div");
+  card.addClass("media-review-highlight", `is-${item.type}`);
+  const art = card.createDiv({ cls: "media-review-highlight-cover" });
+  artwork.mount(art, {
+    url: coverUrl(item.work),
+    alt: "",
+    fillContainer: true,
+    priority: index < 4 ? "high" : "low"
+  });
+  const copy = card.createDiv({ cls: "media-review-highlight-copy" });
+  addInternalLink(copy, item.work.file.path, item.title, "media-review-highlight-title");
+  copy.createDiv({
+    cls: "media-review-highlight-meta",
+    text: `${typeMeta[item.type]?.label || "作品"} · ${titleForExperience(item)}${item.crossYear ? ` · ${item.result === "abandoned" ? "跨年弃置" : "跨年完成"}` : ""}`
+  });
+  copy.createDiv({ cls: "media-review-highlight-rating", text: `★ ${item.rating}` });
+  return card;
+};
+
+const createOngoingCard = page => {
+  const card = viewDoc.createElement("div");
+  card.addClass("media-review-ongoing-card", `is-${page.media_type}`);
+  const art = card.createDiv({ cls: "media-review-ongoing-cover" });
+  artwork.mount(art, {
+    url: coverUrl(page),
+    alt: "",
+    fillContainer: true,
+    priority: "low"
+  });
+  const copy = card.createDiv({ cls: "media-review-ongoing-copy" });
+  addInternalLink(copy, page.file.path, page.title || page.file.name, "media-review-ongoing-title");
+  copy.createDiv({ cls: "media-review-ongoing-meta", text: `${typeMeta[page.media_type]?.label || "作品"} · ${page.status}` });
+  const progress = progressFor(page);
+  if (progress) {
+    const progressLine = copy.createDiv({ cls: "media-review-ongoing-progress" });
+    const progressTrack = progressLine.createSpan({ cls: "media-review-ongoing-track" });
+    const progressFill = progressTrack.createSpan({ cls: "media-review-ongoing-fill" });
+    progressFill.style.setProperty("--media-review-progress", `${progress.percent}%`);
+    progressLine.createSpan({ text: progress.label });
+  }
+  return card;
+};
+
+const createRecordRow = item => {
+  const row = viewDoc.createElement("div");
+  row.addClass("media-review-record", `is-${item.type}`);
+  const cover = row.createDiv({ cls: "media-review-record-cover" });
+  artwork.mount(cover, {
+    url: coverUrl(item.work),
+    alt: "",
+    fillContainer: true,
+    priority: "low"
+  });
+  const copy = row.createDiv({ cls: "media-review-record-copy" });
+  addInternalLink(copy, item.work.file.path, item.title, "media-review-record-title");
+  const meta = copy.createDiv({ cls: "media-review-record-meta" });
+  meta.createSpan({ cls: `media-review-badge is-${item.type}`, text: typeMeta[item.type]?.label || "作品" });
+  meta.createSpan({ cls: `media-review-badge ${resultMeta[item.result]?.cls || ""}`, text: resultMeta[item.result]?.label || item.result });
+  if (item.crossYear) {
+    meta.createSpan({
+      cls: "media-review-badge is-cross-year",
+      text: item.result === "abandoned" ? "跨年弃置" : "跨年完成"
+    });
+  }
+  if (item.month) meta.createSpan({ text: item.endedAt || `${item.year} 年` });
+  else meta.createSpan({ text: `${item.year} 年 · 月份未确认` });
+  const right = row.createDiv({ cls: "media-review-record-right" });
+  if (item.rating > 0) right.createDiv({ cls: "media-review-record-rating", text: `★ ${item.rating}` });
+  addInternalLink(right, item.record.file.path, titleForExperience(item), "media-review-record-link");
+  return row;
+};
+
+// Partial update: ONLY updates month button state and reconciles the records list
+// (never destroys summary, charts, highlights, ongoing section, or filter selects!)
+const renderRecordsOnly = () => {
+  syncMonthButtons();
+  if (!recordsRenderer) return;
+  const minRating = state.rating !== "all" && state.rating !== "unrated" ? Number(state.rating) : 0;
+  const filtered = [];
+  for (let i = 0; i < currentYearRecords.length; i++) {
+    const item = currentYearRecords[i];
+    if (state.type !== "all" && item.type !== state.type) continue;
+    if (state.result !== "all" && item.result !== state.result) continue;
+    if (state.rating === "unrated") {
+      if (item.rating > 0) continue;
+    } else if (minRating > 0 && item.rating < minRating) {
+      continue;
+    }
+    if (state.month && item.month !== state.month) continue;
+    filtered.push(item);
+  }
+  if (recordsEmptyEl) {
+    recordsEmptyEl.hidden = filtered.length > 0;
+  }
+  recordsRenderer.render(filtered);
+};
+
+const updateYearButtons = () => {
+  const index = ascendingYears.indexOf(state.year);
+  olderButton.disabled = index <= 0;
+  newerButton.disabled = index < 0 || index >= ascendingYears.length - 1;
+};
+
+// Full year render: runs ONLY on initial mount or when selected year changes
+const renderYear = () => {
+  disposeYearRenderers();
   content.empty();
-  headingLine.querySelector("h1").setText(`${state.year} 回顾`);
+  monthButtons = [];
+  clearMonthButton = null;
+  recordsEmptyEl = null;
+  recordsSectionEl = null;
+
+  headingTitle.setText(`${state.year} 回顾`);
   if (orphanCount) {
     const notice = content.createDiv({ cls: "media-review-inline-empty" });
     notice.createSpan({ text: `${orphanCount} 条体验记录找不到关联作品，暂未计入回顾。` });
     addInternalLink(notice, "媒体库/导航/数据健康", "查看数据健康检查");
   }
 
-  const yearRecords = verifiedRecords
-    .filter(item => item.year === state.year)
-    .sort((a, b) => (b.endedAt || "").localeCompare(a.endedAt || "") || b.index - a.index);
-  const completed = yearRecords.filter(item => item.result === "completed");
-  const abandoned = yearRecords.filter(item => item.result === "abandoned");
-  const rated = yearRecords.filter(item => item.rating > 0);
-  const average = rated.length
-    ? (rated.reduce((sum, item) => sum + item.rating, 0) / rated.length).toFixed(1)
-    : "—";
-  const ongoing = state.year === currentYear
-    ? workPages.filter(page => ["进行中", "暂停"].includes(page.status))
-    : [];
-  const uniqueWorks = new Set(yearRecords.map(item => item.work.file.path)).size;
-  const repeats = yearRecords.filter(item => item.index > 1).length;
-  const crossYearCompleted = completed.filter(item => item.crossYear).length;
-  const crossYearAbandoned = abandoned.filter(item => item.crossYear).length;
+  const yearRecords = recordsByYear.get(state.year) || [];
+  currentYearRecords = yearRecords;
+  const ongoing = state.year === currentYear ? ongoingCurrentYear : [];
+
+  // Single-pass aggregation across yearRecords
+  let completedCount = 0;
+  let abandonedCount = 0;
+  let ratedCount = 0;
+  let ratedSum = 0;
+  let highestRating = 0;
+  let repeats = 0;
+  let crossYearCompleted = 0;
+  let crossYearAbandoned = 0;
+  let unknownMonth = 0;
+  let movieMinutes = 0;
+  let episodes = 0;
+  let pages = 0;
+  let bookCount = 0;
+  let gameCount = 0;
+  const uniqueWorkPaths = new Set();
+  const monthlyCounts = new Array(12).fill(0);
+  const typeCountMap = new Map();
+
+  for (let i = 0; i < yearRecords.length; i++) {
+    const item = yearRecords[i];
+    uniqueWorkPaths.add(item.work.file.path);
+    if (item.index > 1) repeats += 1;
+    if (item.month >= 1 && item.month <= 12) monthlyCounts[item.month - 1] += 1;
+    else unknownMonth += 1;
+    typeCountMap.set(item.type, (typeCountMap.get(item.type) || 0) + 1);
+
+    if (item.rating > 0) {
+      ratedCount += 1;
+      ratedSum += item.rating;
+      if (item.rating > highestRating) highestRating = item.rating;
+    }
+
+    if (item.result === "completed") {
+      completedCount += 1;
+      if (item.crossYear) crossYearCompleted += 1;
+      if (item.progressUnit === "minute") movieMinutes += item.progressValue;
+      else if (item.progressUnit === "episode") episodes += item.progressValue;
+      else if (item.type === "book" && item.progressUnit === "page") pages += item.progressValue;
+      if (item.type === "book") bookCount += 1;
+      else if (item.type === "game") gameCount += 1;
+    } else if (item.result === "abandoned") {
+      abandonedCount += 1;
+      if (item.crossYear) crossYearAbandoned += 1;
+    }
+  }
+
+  const average = ratedCount ? (ratedSum / ratedCount).toFixed(1) : "—";
+  const topRecords = highestRating ? yearRecords.filter(item => item.rating === highestRating) : [];
 
   const summary = content.createDiv({ cls: "media-review-summary" });
   const stats = [
     ["体验次数", yearRecords.length],
-    ["完成", completed.length],
-    ["弃置", abandoned.length],
+    ["完成", completedCount],
+    ["弃置", abandonedCount],
     ["仍在进行", ongoing.length],
     ["平均评分", average]
   ];
@@ -283,7 +476,7 @@ const render = () => {
     card.createDiv({ cls: "media-review-stat-label", text: label });
   }
   const summaryFoot = content.createDiv({ cls: "media-review-summary-foot" });
-  summaryFoot.createSpan({ text: `${uniqueWorks} 部作品` });
+  summaryFoot.createSpan({ text: `${uniqueWorkPaths.size} 部作品` });
   summaryFoot.createSpan({ text: repeats ? `${repeats} 次重读／重看／重玩` : "本年暂无重读／重看／重玩" });
   if (crossYearCompleted) summaryFoot.createSpan({ text: `${crossYearCompleted} 次跨年完成` });
   if (crossYearAbandoned) summaryFoot.createSpan({ text: `${crossYearAbandoned} 次跨年弃置` });
@@ -299,10 +492,7 @@ const render = () => {
   const overview = content.createDiv({ cls: "media-review-overview" });
   const timelinePanel = overview.createDiv({ cls: "media-review-panel media-review-timeline-panel" });
   sectionTitle(timelinePanel, "这一年发生了什么", "点击月份可筛选下方记录");
-  const monthlyCounts = Array.from({ length: 12 }, (_, index) =>
-    yearRecords.filter(item => item.month === index + 1).length);
   const maxMonth = Math.max(1, ...monthlyCounts);
-  const monthCountLabel = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
   const monthChart = timelinePanel.createDiv({ cls: "media-review-months" });
   monthlyCounts.forEach((count, index) => {
     const month = index + 1;
@@ -317,15 +507,15 @@ const render = () => {
     );
     const track = button.createSpan({ cls: "media-review-month-track" });
     track.createSpan({ cls: "media-review-month-count", text: count ? monthCountLabel.format(count) : "" });
-    const bar = track.createSpan({ cls: "media-review-month-bar" });
+    track.createSpan({ cls: "media-review-month-bar" });
     button.createSpan({ cls: "media-review-month-label", text: `${month}月` });
     button.addEventListener("click", () => {
       state.month = state.month === month ? 0 : month;
-      render();
-      root.querySelector(".media-review-records")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      renderRecordsOnly();
+      recordsSectionEl?.scrollIntoView?.({ behavior: "smooth", block: "start" });
     });
+    monthButtons[month] = button;
   });
-  const unknownMonth = yearRecords.filter(item => item.month === 0).length;
   if (unknownMonth) {
     timelinePanel.createDiv({
       cls: "media-review-unknown-month",
@@ -335,10 +525,9 @@ const render = () => {
 
   const typePanel = overview.createDiv({ cls: "media-review-panel media-review-types-panel" });
   sectionTitle(typePanel, "体验构成", `${yearRecords.length} 次体验`);
-  const typeCounts = reviewTypeIds.map(type => ({
-    type,
-    count: yearRecords.filter(item => item.type === type).length
-  })).filter(item => item.count > 0);
+  const typeCounts = reviewTypeIds
+    .map(type => ({ type, count: typeCountMap.get(type) || 0 }))
+    .filter(item => item.count > 0);
   const maxType = Math.max(1, ...typeCounts.map(item => item.count));
   const typeBars = typePanel.createDiv({ cls: "media-review-type-bars" });
   if (!typeCounts.length) typeBars.createDiv({ cls: "media-review-inline-empty", text: "本年暂无已记录的体验构成。" });
@@ -354,14 +543,6 @@ const render = () => {
   const investment = content.createDiv({ cls: "media-review-section" });
   sectionTitle(investment, "完成规模", "按完成年份归集；跨年记录无需拆分");
   const investmentGrid = investment.createDiv({ cls: "media-review-investment" });
-  const movieMinutes = completed.filter(item => item.progressUnit === "minute")
-    .reduce((sum, item) => sum + item.progressValue, 0);
-  const episodes = completed.filter(item => item.progressUnit === "episode")
-    .reduce((sum, item) => sum + item.progressValue, 0);
-  const pages = completed.filter(item => item.type === "book" && item.progressUnit === "page")
-    .reduce((sum, item) => sum + item.progressValue, 0);
-  const bookCount = completed.filter(item => item.type === "book").length;
-  const gameCount = completed.filter(item => item.type === "game").length;
   const investmentItems = [
     movieMinutes > 0 ? ["观看时长", formatMinutes(movieMinutes), "movie"] : null,
     episodes > 0 ? ["剧集进度", `${Math.round(episodes)} 集`, "episode"] : null,
@@ -380,24 +561,22 @@ const render = () => {
   }
 
   const highlights = content.createDiv({ cls: "media-review-section" });
-  const highestRating = rated.length ? Math.max(...rated.map(item => item.rating)) : 0;
   sectionTitle(highlights, "高分体验", highestRating ? `本年最高 ${highestRating} 星` : "本年还没有评分");
   const highlightGrid = highlights.createDiv({ cls: "media-review-highlights" });
-  const topRecords = highestRating ? rated.filter(item => item.rating === highestRating) : [];
   if (topRecords.length) {
-    for (const item of topRecords) {
-      const card = highlightGrid.createDiv({ cls: `media-review-highlight is-${item.type}` });
-      const cover = coverUrl(item.work);
-      const art = card.createDiv({ cls: "media-review-highlight-cover" });
-      if (cover) art.style.backgroundImage = `url("${cover}")`;
-      const copy = card.createDiv({ cls: "media-review-highlight-copy" });
-      addInternalLink(copy, item.work.file.path, item.title, "media-review-highlight-title");
-      copy.createDiv({
-        cls: "media-review-highlight-meta",
-        text: `${typeMeta[item.type]?.label || "作品"} · ${titleForExperience(item)}${item.crossYear ? ` · ${item.result === "abandoned" ? "跨年弃置" : "跨年完成"}` : ""}`
-      });
-      copy.createDiv({ cls: "media-review-highlight-rating", text: `★ ${item.rating}` });
-    }
+    const hlRenderer = renderController.createListRenderer({
+      container: highlightGrid,
+      scope,
+      win: viewWin,
+      getKey: item => item.record.file.path,
+      createNode: createHighlightCard,
+      initialBatchSize: 24,
+      batchBudgetMs: 6,
+      minBatchSize: 20,
+      maxBatchSize: 80
+    });
+    activeYearRenderers.push(hlRenderer);
+    hlRenderer.render(topRecords);
   } else {
     highlightGrid.createDiv({ cls: "media-review-inline-empty", text: "给一次体验评分后，它会出现在这里。" });
   }
@@ -406,27 +585,23 @@ const render = () => {
     const ongoingSection = content.createDiv({ cls: "media-review-section" });
     sectionTitle(ongoingSection, "还在路上", "当前进行中与暂停的作品，不计入本年完成量");
     const ongoingGrid = ongoingSection.createDiv({ cls: "media-review-ongoing" });
-    for (const page of ongoing) {
-      const card = ongoingGrid.createDiv({ cls: `media-review-ongoing-card is-${page.media_type}` });
-      const cover = coverUrl(page);
-      const art = card.createDiv({ cls: "media-review-ongoing-cover" });
-      if (cover) art.style.backgroundImage = `url("${cover}")`;
-      const copy = card.createDiv({ cls: "media-review-ongoing-copy" });
-      addInternalLink(copy, page.file.path, page.title || page.file.name, "media-review-ongoing-title");
-      copy.createDiv({ cls: "media-review-ongoing-meta", text: `${typeMeta[page.media_type]?.label || "作品"} · ${page.status}` });
-      const progress = progressFor(page);
-      if (progress) {
-        const progressLine = copy.createDiv({ cls: "media-review-ongoing-progress" });
-        const progressTrack = progressLine.createSpan({ cls: "media-review-ongoing-track" });
-        const progressFill = progressTrack.createSpan({ cls: "media-review-ongoing-fill" });
-        progressFill.style.setProperty("--media-review-progress", `${progress.percent}%`);
-        progressLine.createSpan({ text: progress.label });
-      }
-    }
+    const ongoingRenderer = renderController.createListRenderer({
+      container: ongoingGrid,
+      scope,
+      win: viewWin,
+      getKey: page => page.file.path,
+      createNode: createOngoingCard,
+      initialBatchSize: 24,
+      batchBudgetMs: 6,
+      minBatchSize: 20,
+      maxBatchSize: 80
+    });
+    activeYearRenderers.push(ongoingRenderer);
+    ongoingRenderer.render(ongoing);
   }
 
-  const recordsSection = content.createDiv({ cls: "media-review-section media-review-records" });
-  const recordsHeading = sectionTitle(recordsSection, "完整记录", "一次体验就是一条记录");
+  recordsSectionEl = content.createDiv({ cls: "media-review-section media-review-records" });
+  const recordsHeading = sectionTitle(recordsSectionEl, "完整记录", "一次体验就是一条记录");
   const filters = recordsHeading.createDiv({ cls: "media-review-filters" });
   const typeSelect = filters.createEl("select", { attr: { "aria-label": "按媒体类型筛选" } });
   typeSelect.createEl("option", { text: "全部类型", attr: { value: "all" } });
@@ -436,6 +611,7 @@ const render = () => {
     option.selected = state.type === type;
   }
   typeSelect.value = state.type;
+
   const resultSelect = filters.createEl("select", { attr: { "aria-label": "按体验结果筛选" } });
   resultSelect.createEl("option", { text: "全部结果", attr: { value: "all" } });
   for (const [result, meta] of Object.entries(resultMeta)) {
@@ -443,6 +619,7 @@ const render = () => {
     option.selected = state.result === result;
   }
   resultSelect.value = state.result;
+
   const ratingSelect = filters.createEl("select", { attr: { "aria-label": "按本次评分筛选" } });
   const ratingOptions = [
     ["all", "全部评分"],
@@ -456,67 +633,75 @@ const render = () => {
     option.selected = state.rating === value;
   }
   ratingSelect.value = state.rating;
-  if (state.month) {
-    const clearMonth = filters.createEl("button", { cls: "media-review-clear-month", text: `${state.month} 月 ×`, attr: { type: "button" } });
-    clearMonth.addEventListener("click", () => {
-      state.month = 0;
-      render();
-    });
-  }
+
+  clearMonthButton = filters.createEl("button", {
+    cls: "media-review-clear-month",
+    text: state.month ? `${state.month} 月 ×` : "",
+    attr: { type: "button" }
+  });
+  clearMonthButton.hidden = !state.month;
+  clearMonthButton.addEventListener("click", () => {
+    state.month = 0;
+    renderRecordsOnly();
+  });
+
   typeSelect.addEventListener("change", event => {
     state.type = event.target.value;
-    render();
+    renderRecordsOnly();
   });
   resultSelect.addEventListener("change", event => {
     state.result = event.target.value;
-    render();
+    renderRecordsOnly();
   });
   ratingSelect.addEventListener("change", event => {
     state.rating = event.target.value;
-    render();
+    renderRecordsOnly();
   });
 
-  const filtered = yearRecords.filter(item =>
-    (state.type === "all" || item.type === state.type)
-    && (state.result === "all" || item.result === state.result)
-    && (state.rating === "all"
-      || (state.rating === "unrated" ? item.rating <= 0 : item.rating >= Number(state.rating)))
-    && (!state.month || item.month === state.month));
-  const list = recordsSection.createDiv({ cls: "media-review-record-list" });
-  if (!filtered.length) {
-    list.createDiv({ cls: "media-review-empty", text: "没有符合当前筛选条件的记录。" });
-  }
-  for (const item of filtered) {
-    const row = list.createDiv({ cls: `media-review-record is-${item.type}` });
-    const cover = row.createDiv({ cls: "media-review-record-cover" });
-    const url = coverUrl(item.work);
-    if (url) cover.style.backgroundImage = `url("${url}")`;
-    const copy = row.createDiv({ cls: "media-review-record-copy" });
-    addInternalLink(copy, item.work.file.path, item.title, "media-review-record-title");
-    const meta = copy.createDiv({ cls: "media-review-record-meta" });
-    meta.createSpan({ cls: `media-review-badge is-${item.type}`, text: typeMeta[item.type]?.label || "作品" });
-    meta.createSpan({ cls: `media-review-badge ${resultMeta[item.result]?.cls || ""}`, text: resultMeta[item.result]?.label || item.result });
-    if (item.crossYear) {
-      meta.createSpan({
-        cls: "media-review-badge is-cross-year",
-        text: item.result === "abandoned" ? "跨年弃置" : "跨年完成"
-      });
-    }
-    if (item.month) meta.createSpan({ text: item.endedAt || `${item.year} 年` });
-    else meta.createSpan({ text: `${item.year} 年 · 月份未确认` });
-    const right = row.createDiv({ cls: "media-review-record-right" });
-    if (item.rating > 0) right.createDiv({ cls: "media-review-record-rating", text: `★ ${item.rating}` });
-    addInternalLink(right, item.record.file.path, titleForExperience(item), "media-review-record-link");
-  }
+  recordsEmptyEl = recordsSectionEl.createDiv({ cls: "media-review-empty", text: "没有符合当前筛选条件的记录。" });
+  recordsEmptyEl.hidden = true;
+  const list = recordsSectionEl.createDiv({ cls: "media-review-record-list" });
+  recordsRenderer = renderController.createListRenderer({
+    container: list,
+    scope,
+    win: viewWin,
+    getKey: item => item.record.file.path,
+    getSignature: item => `${item.title}|${item.type}|${item.result}|${item.rating}|${item.endedAt}|${item.index}`,
+    createNode: createRecordRow,
+    initialBatchSize: 36,
+    batchBudgetMs: 8,
+    minBatchSize: 24,
+    maxBatchSize: 96,
+    syncReorderLimit: 120
+  });
+  activeYearRenderers.push(recordsRenderer);
 
+  renderRecordsOnly();
   updateYearButtons();
 };
 
-const updateYearButtons = () => {
-  const ascending = [...availableYears].sort((a, b) => a - b);
-  const index = ascending.indexOf(state.year);
-  olderButton.disabled = index <= 0;
-  newerButton.disabled = index < 0 || index >= ascending.length - 1;
+const changeYear = direction => {
+  const currentIndex = ascendingYears.indexOf(state.year);
+  const next = ascendingYears[currentIndex + direction];
+  if (!next) return;
+  state.year = next;
+  state.month = 0;
+  state.type = "all";
+  state.result = "all";
+  state.rating = "all";
+  yearSelect.value = String(next);
+  renderYear();
 };
 
-render();
+olderButton.addEventListener("click", () => changeYear(-1));
+newerButton.addEventListener("click", () => changeYear(1));
+yearSelect.addEventListener("change", event => {
+  state.year = Number(event.target.value);
+  state.month = 0;
+  state.type = "all";
+  state.result = "all";
+  state.rating = "all";
+  renderYear();
+});
+
+renderYear();
