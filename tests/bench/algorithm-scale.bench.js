@@ -156,6 +156,21 @@ function measure(fn, runs, warmup = 1) {
   return stats(times);
 }
 
+function measureWithSetup(setupFn, measureFn, runs, warmup = 2) {
+  for (let i = 0; i < warmup; i++) {
+    setupFn();
+    measureFn();
+  }
+  const times = [];
+  for (let i = 0; i < runs; i++) {
+    setupFn();
+    const t0 = performance.now();
+    measureFn();
+    times.push(performance.now() - t0);
+  }
+  return stats(times);
+}
+
 function measureMemoryOverheadMB(buildFn) {
   if (typeof global.gc === "function") {
     global.gc();
@@ -186,7 +201,10 @@ const report = {
 
 for (const N of SCALES) {
   const ds = generateSyntheticDataset(N);
-  const runs = N <= 1000 ? 11 : N === 5000 ? 7 : 5;
+  // Meaningful sample counts for p95 estimation (Section 2)
+  const buildRuns = N <= 1000 ? 21 : N === 5000 ? 15 : 11;
+  const queryRuns = N <= 1000 ? 25 : 20;
+  const incRuns = 25;
   const queryState = {
     query: legacyQuery.normalize("星际 科幻"),
     type: "all",
@@ -200,18 +218,28 @@ for (const N of SCALES) {
   let legacyEntries = null;
   const legacyBuild = measure(() => {
     legacyEntries = legacyQuery.createIndex(ds.works, ds.groups, TYPE_META);
-  }, N >= 5000 ? 3 : runs, 1);
-  const legacySearchSort = measure(() => runLegacySearchFilterSort(legacyEntries, legacyQuery, queryState), runs, 1);
-  const legacyCollectionRes = measure(() => runLegacyCollectionIndexAllGroups(ds.works, ds.collections, ds.series), N >= 5000 ? 3 : runs, 1);
+  }, N >= 5000 ? 5 : 15, 1);
+  const legacySearchSort = measure(() => runLegacySearchFilterSort(legacyEntries, legacyQuery, queryState), queryRuns, 2);
+  const legacyCollectionRes = measure(() => runLegacyCollectionIndexAllGroups(ds.works, ds.collections, ds.series), N >= 5000 ? 5 : 15, 1);
 
-  // --- Phase 3.4 Shared MediaIndexService ---
-  const svc = mediaIndex.createMediaIndexService(`bench-${N}`);
-  const fakeDv = {
-    page: p => {
-      for (let i = 0; i < ds.works.length; i++) if (ds.works[i].file.path === p) return ds.works[i];
-      for (let i = 0; i < ds.groups.length; i++) if (ds.groups[i].file.path === p) return ds.groups[i];
-      return null;
+  // --- Phase 3.4/3.5 Shared MediaIndexService ---
+  const manager = mediaIndex.createVaultIndexManager();
+  const fakeApp = {
+    vault: {
+      getName: () => `bench-${N}`,
+      on: () => ({}),
+      offref: () => {},
+      getAbstractFileByPath: () => null
     },
+    metadataCache: { on: () => ({}), offref: () => {}, getFileCache: () => null },
+    workspace: { on: () => ({}), offref: () => {} },
+    plugins: { plugins: { dataview: { index: { revision: 1 } } } }
+  };
+  const svc = manager.getForVault(fakeApp);
+  const worksByPathMap = new Map(ds.works.map(w => [w.file.path, w]));
+  const groupsByPathMap = new Map(ds.groups.map(g => [g.file.path, g]));
+  const fastDv = {
+    page: p => worksByPathMap.get(p) || groupsByPathMap.get(p) || null,
     pages: q => {
       const arr = q.includes("作品") ? ds.works : ds.groups;
       return { where: fn => ({ array: () => arr.filter(fn) }) };
@@ -221,58 +249,88 @@ for (const N of SCALES) {
   let snap = null;
   const optColdBuild = measure(() => {
     snap = mediaIndex.buildSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
-  }, runs, 2);
+  }, buildRuns, 2);
 
   // Seed service for warm & invalidation benchmarks
-  svc.getSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META, forceRebuild: true });
-  const optWarmAccess = measure(() => {
+  svc.getSnapshot({ app: fakeApp, dv: fastDv, works: ds.works, groups: ds.groups, typeMeta: TYPE_META, forceRebuild: true });
+
+  // Distinguish pure-service warm cache access vs full Obsidian consumer lookup (getForVault + typeMeta signature + dvRevision check)
+  const optPureWarmAccess = measure(() => {
     snap = svc.getSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
-  }, 51, 5);
+  }, 61, 5);
+  const optConsumerWarmAccess = measure(() => {
+    const s = manager.getForVault(fakeApp);
+    snap = s.getSnapshot({ app: fakeApp, dv: fastDv, typeMeta: TYPE_META });
+  }, 61, 5);
 
+  // Measure individual single-work incremental updates directly (resetting outside the timed section)
   const sampleWork = ds.works[0];
-  const editedWork = { ...sampleWork, title: `${sampleWork.title} (更新)`, rating: 5 };
-  const worksByPathMap = new Map(ds.works.map(w => [w.file.path, w]));
-  const groupsByPathMap = new Map(ds.groups.map(g => [g.file.path, g]));
-  const fastDv = {
-    page: p => worksByPathMap.get(p) || groupsByPathMap.get(p) || null,
-    pages: fakeDv.pages
-  };
+  let workEditSeq = 0;
+  const optIncrementalWork = measureWithSetup(
+    () => {
+      workEditSeq += 1;
+      const updated = { ...sampleWork, title: `${sampleWork.title} #${workEditSeq}`, rating: (workEditSeq % 5) + 1 };
+      worksByPathMap.set(sampleWork.file.path, updated);
+      svc.markDirtyPath(sampleWork.file.path);
+    },
+    () => {
+      svc.getSnapshot({ app: fakeApp, dv: fastDv, typeMeta: TYPE_META });
+    },
+    incRuns,
+    3
+  );
+  worksByPathMap.set(sampleWork.file.path, sampleWork);
+  svc.markDirtyPath(sampleWork.file.path);
+  svc.getSnapshot({ app: fakeApp, dv: fastDv, typeMeta: TYPE_META });
 
-  const optIncrementalWork = measure(() => {
-    worksByPathMap.set(sampleWork.file.path, editedWork);
-    svc.markDirtyPath(sampleWork.file.path);
-    svc.getSnapshot({ dv: fastDv, typeMeta: TYPE_META });
-    worksByPathMap.set(sampleWork.file.path, sampleWork);
-    svc.markDirtyPath(sampleWork.file.path);
-    svc.getSnapshot({ dv: fastDv, typeMeta: TYPE_META });
-  }, 15, 2);
-
+  // Measure individual group-with-inherited-relationships updates directly
   const sampleSeries = ds.series[0];
-  const editedSeries = {
-    ...sampleSeries,
-    title: `${sampleSeries.title} 修订`,
-    collections: ds.collections.length > 1 ? [`[[${ds.collections[1].file.name}]]`] : []
-  };
-  const optGroupInherited = measure(() => {
-    groupsByPathMap.set(sampleSeries.file.path, editedSeries);
-    svc.markDirtyPath(sampleSeries.file.path);
-    svc.getSnapshot({ dv: fastDv, typeMeta: TYPE_META });
-    groupsByPathMap.set(sampleSeries.file.path, sampleSeries);
-    svc.markDirtyPath(sampleSeries.file.path);
-    svc.getSnapshot({ dv: fastDv, typeMeta: TYPE_META });
-  }, 11, 2);
+  let groupEditSeq = 0;
+  const optGroupInherited = measureWithSetup(
+    () => {
+      groupEditSeq += 1;
+      const targetCol = ds.collections[groupEditSeq % ds.collections.length];
+      const updatedSeries = {
+        ...sampleSeries,
+        title: `${sampleSeries.title} #${groupEditSeq}`,
+        collections: targetCol ? [`[[${targetCol.file.name}]]`] : []
+      };
+      groupsByPathMap.set(sampleSeries.file.path, updatedSeries);
+      svc.markDirtyPath(sampleSeries.file.path);
+    },
+    () => {
+      svc.getSnapshot({ app: fakeApp, dv: fastDv, typeMeta: TYPE_META });
+    },
+    incRuns,
+    3
+  );
+  groupsByPathMap.set(sampleSeries.file.path, sampleSeries);
+  svc.markDirtyPath(sampleSeries.file.path);
+  svc.getSnapshot({ app: fakeApp, dv: fastDv, typeMeta: TYPE_META });
 
-  const optBulkInvalidation = measure(() => {
-    for (let i = 0; i < Math.min(45, ds.works.length); i++) {
-      svc.markDirtyPath(ds.works[i].file.path);
-    }
-    svc.getSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
-  }, runs, 1);
+  const optBulkInvalidation = measureWithSetup(
+    () => {
+      for (let i = 0; i < Math.min(45, ds.works.length); i++) {
+        svc.markDirtyPath(ds.works[i].file.path);
+      }
+    },
+    () => {
+      svc.getSnapshot({ app: fakeApp, works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
+    },
+    buildRuns,
+    1
+  );
 
-  const optRenameDelete = measure(() => {
-    svc.markDirtyPath(sampleWork.file.path, { structural: true });
-    svc.getSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
-  }, runs, 1);
+  const optRenameDelete = measureWithSetup(
+    () => {
+      svc.markDirtyPath(sampleWork.file.path, { structural: true });
+    },
+    () => {
+      svc.getSnapshot({ app: fakeApp, works: ds.works, groups: ds.groups, typeMeta: TYPE_META });
+    },
+    buildRuns,
+    1
+  );
 
   const compiled = mediaIndex.compileQuery(queryState.query);
   const optSearchMatch = measure(() => {
@@ -282,11 +340,11 @@ for (const N of SCALES) {
       if (mediaIndex.matchesCompiled(entries[i], compiled)) matched += 1;
     }
     return matched;
-  }, runs, 2);
+  }, queryRuns, 2);
 
   const optSearchSort = measure(() => {
     mediaIndex.searchAndSort(snap.entries, queryState, { typeIds: TYPES });
-  }, runs, 2);
+  }, queryRuns, 2);
 
   const optCollectionRes = measure(() => {
     snap.groupDataCache.clear();
@@ -295,9 +353,9 @@ for (const N of SCALES) {
       total += snap.getGroupData(ds.groups[i].file.path).members.length;
     }
     return total;
-  }, runs, 2);
+  }, queryRuns, 2);
 
-  const healthInspect = measure(() => health.inspect(ds.works, ds.records, ds.groups), runs, 1);
+  const healthInspect = measure(() => health.inspect(ds.works, ds.records, ds.groups), buildRuns, 1);
   const memory = measureMemoryOverheadMB(() => mediaIndex.buildSnapshot({ works: ds.works, groups: ds.groups, typeMeta: TYPE_META }));
 
   // Verify exact result-count equivalence between legacy and optimized search/collections
@@ -319,17 +377,10 @@ for (const N of SCALES) {
     },
     optimized: {
       coldIndexBuild: optColdBuild,
-      warmCacheAccess: optWarmAccess,
-      incrementalWorkUpdate: {
-        coldMs: +(optIncrementalWork.coldMs / 2).toFixed(3),
-        medianMs: +(optIncrementalWork.medianMs / 2).toFixed(3),
-        p95Ms: +(optIncrementalWork.p95Ms / 2).toFixed(3)
-      },
-      groupInheritedUpdate: {
-        coldMs: +(optGroupInherited.coldMs / 2).toFixed(3),
-        medianMs: +(optGroupInherited.medianMs / 2).toFixed(3),
-        p95Ms: +(optGroupInherited.p95Ms / 2).toFixed(3)
-      },
+      pureServiceWarmAccess: optPureWarmAccess,
+      consumerWarmAccess: optConsumerWarmAccess,
+      incrementalWorkUpdate: optIncrementalWork,
+      groupInheritedUpdate: optGroupInherited,
       bulkImportInvalidation: optBulkInvalidation,
       renameDeleteInvalidation: optRenameDelete,
       searchMatching: optSearchMatch,
@@ -345,7 +396,7 @@ for (const N of SCALES) {
     memory
   };
 
-  svc.dispose();
+  manager.disposeAll();
 }
 
 console.log(JSON.stringify(report, null, 2));

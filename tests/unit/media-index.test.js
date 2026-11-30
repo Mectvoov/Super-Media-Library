@@ -336,4 +336,105 @@ describe("Phase 3.4 — Shared MediaIndexService Correctness & Equivalence", () 
     manager.disposeAll();
     assert.equal(env.listenerCount("create"), 0);
   });
+
+  it("handles staggered Dataview arrival, MetadataCache-before-Dataview lag, mixed dirty works+groups, and generation bumps (Phase 3.5 Section 2)", async () => {
+    const manager = createVaultIndexManager();
+    const env = createMockObsidian({ vaultName: "SyncLagVault" });
+    env.app.plugins.plugins.dataview = { index: { revision: 1 } };
+
+    const col = "媒体库/合集/同步合集.md";
+    const ser = "媒体库/合集/同步系列.md";
+    const w1 = "媒体库/作品/同步甲.md";
+    const w2 = "媒体库/作品/同步乙.md";
+    const w3 = "媒体库/作品/新建丙.md";
+
+    env.seedFile(col, { note_type: "media_collection", collection_kind: "collection", title: "同步合集", collections: [] });
+    env.seedFile(ser, { note_type: "media_collection", collection_kind: "series", title: "同步系列", collections: ["[[同步合集]]"] });
+    env.seedFile(w1, { note_type: "media", media_type: "movie", title: "同步甲", status: "进行中", series: "[[同步系列]]", collections: [] });
+    env.seedFile(w2, { note_type: "media", media_type: "movie", title: "同步乙", status: "待体验", series: "", collections: [] });
+
+    // Simulated lagging Dataview store (decoupled from MetadataCache so we can control arrival order!)
+    const dvPages = new Map();
+    const syncDvFile = p => {
+      const f = env.app.vault.getFileByPath(p);
+      const fm = env.getFrontmatter(p);
+      if (f && fm) dvPages.set(p, { ...fm, file: { path: f.path, name: f.basename, mtime: f.stat.mtime } });
+      else dvPages.delete(p);
+    };
+    [col, ser, w1, w2].forEach(syncDvFile);
+
+    const dv = {
+      page: p => dvPages.get(p) || null,
+      pages: q => {
+        const prefix = q.replace(/^"|"$/g, "") + "/";
+        const arr = [...dvPages.values()].filter(p => p.file.path.startsWith(prefix));
+        return { where: fn => ({ array: () => arr.filter(fn) }) };
+      }
+    };
+
+    const svc = manager.getForVault(env.app);
+    const s0 = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    const gen0 = svc.getGeneration();
+    assert.equal(s0.entries.length, 2);
+
+    // 1. MetadataCache updates BOTH w1 and w2 BEFORE Dataview indexes either
+    const tNext = Date.now() + 5000;
+    env.setFrontmatterDirect(w1, { title: "同步甲-新", status: "已完成" });
+    env.app.vault.getFileByPath(w1).stat.mtime = tNext;
+    env.setFrontmatterDirect(w2, { title: "同步乙-新", collections: ["[[同步合集]]"] });
+    env.app.vault.getFileByPath(w2).stat.mtime = tNext;
+    svc.markDirtyPath(w1, { mtime: tNext });
+    svc.markDirtyPath(w2, { mtime: tNext });
+
+    // Dataview still has stale w1 & w2 -> neither may be prematurely cleared!
+    const sLag = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(svc.getStats().dirtyWorks, 2, "both lagging works must remain dirty");
+    assert.equal(sLag.entriesByPath.get(w1).title, "同步甲");
+    assert.ok(svc.getStats().deferredLaggingChecks >= 2);
+
+    // 2. Staggered Dataview arrival: ONLY w1 catches up first
+    syncDvFile(w1);
+    env.app.plugins.plugins.dataview.index.revision = 2;
+    const sHalf = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(sHalf.entriesByPath.get(w1).title, "同步甲-新", "synced w1 must patch immediately");
+    assert.equal(svc.getStats().dirtyWorks, 1, "still-lagging w2 must remain dirty");
+    assert.ok(svc.getGeneration() > gen0, "incremental patch must bump index generation");
+
+    // 3. Mix of dirty group (ser) + still-dirty w2 arriving together
+    const tGroup = tNext + 1000;
+    env.setFrontmatterDirect(ser, { collections: [] });
+    env.app.vault.getFileByPath(ser).stat.mtime = tGroup;
+    svc.markDirtyPath(ser, { mtime: tGroup });
+    syncDvFile(ser);
+    syncDvFile(w2);
+    env.app.plugins.plugins.dataview.index.revision = 3;
+
+    const sMixed = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(svc.getStats().dirtyWorks, 0);
+    assert.equal(svc.getStats().dirtyGroups, 0);
+    assert.equal(svc.getStats().fullRebuilds, 1, "mixed dirty works+groups resolved incrementally");
+    assert.equal(sMixed.entriesByPath.get(w2).title, "同步乙-新");
+    assert.deepEqual(sMixed.entriesByPath.get(w1).effectiveRelations.collectionNames, []);
+    assert.equal(sMixed.getGroupData(col).members.length, 1, "only direct w2 remains in col");
+
+    // 4. Newly created file where Dataview hasn't indexed it yet -> stays dirty until Dataview indexes it
+    env.seedFile(w3, { note_type: "media", media_type: "movie", title: "新建丙" });
+    svc.markDirtyPath(w3, { mtime: env.app.vault.getFileByPath(w3).stat.mtime });
+    svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(svc.getStats().dirtyWorks, 1, "unindexed newly created file must stay dirty");
+
+    syncDvFile(w3);
+    env.app.plugins.plugins.dataview.index.revision = 4;
+    const sCreated = svc.getSnapshot({ app: env.app, dv, typeMeta: TYPE_META });
+    assert.equal(svc.getStats().dirtyWorks, 0);
+    assert.equal(sCreated.entries.length, 3);
+    assert.ok(sCreated.entriesByPath.has(w3));
+
+    // 5. Delete bumps generation immediately (for pending render cancellation)
+    const genBeforeDel = svc.getGeneration();
+    await env.app.vault.delete(env.app.vault.getFileByPath(w3), true);
+    assert.ok(svc.getGeneration() > genBeforeDel, "deletion must immediately bump generation");
+
+    manager.disposeAll();
+  });
 });

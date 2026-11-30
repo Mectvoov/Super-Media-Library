@@ -1249,8 +1249,8 @@
     let snapshot = null;
     let generation = 0;
     let needsFullRebuild = true;
-    const dirtyWorks = new Set();
-    const dirtyGroups = new Set();
+    const dirtyWorks = new Map();  // workPath -> expectedMtime
+    const dirtyGroups = new Map(); // groupPath -> expectedMtime
     const attachedDisposers = [];
     let attachedApp = null;
     let cacheHits = 0;
@@ -1258,17 +1258,28 @@
     let incrementalUpdates = 0;
     let fullRebuilds = 0;
     let staleRejections = 0;
+    let deferredLaggingChecks = 0;
 
     const isWorkPath = p => typeof p === "string" && p.startsWith("媒体库/作品/") && /\.md$/i.test(p);
     const isGroupPath = p => typeof p === "string" && p.startsWith("媒体库/合集/") && /\.md$/i.test(p);
 
-    const markDirtyPath = (filePath, { structural = false } = {}) => {
+    const resolveExpectedMtime = (filePath, explicitMtime) => {
+      if (typeof explicitMtime === "number" && explicitMtime > 0) return explicitMtime;
+      const f = attachedApp?.vault?.getAbstractFileByPath?.(filePath);
+      return typeof f?.stat?.mtime === "number" ? f.stat.mtime : 0;
+    };
+
+    const markDirtyPath = (filePath, { structural = false, mtime = null } = {}) => {
       if (!filePath) return;
       if (isWorkPath(filePath)) {
         if (structural) {
           needsFullRebuild = true;
+          dirtyWorks.delete(filePath);
+          generation += 1;
         } else {
-          dirtyWorks.add(filePath);
+          const prev = dirtyWorks.get(filePath) || 0;
+          const nextMtime = Math.max(prev, resolveExpectedMtime(filePath, mtime));
+          dirtyWorks.set(filePath, nextMtime);
           if (dirtyWorks.size > BULK_DIRTY_THRESHOLD) needsFullRebuild = true;
         }
         return;
@@ -1276,8 +1287,12 @@
       if (isGroupPath(filePath)) {
         if (structural) {
           needsFullRebuild = true;
+          dirtyGroups.delete(filePath);
+          generation += 1;
         } else {
-          dirtyGroups.add(filePath);
+          const prev = dirtyGroups.get(filePath) || 0;
+          const nextMtime = Math.max(prev, resolveExpectedMtime(filePath, mtime));
+          dirtyGroups.set(filePath, nextMtime);
           if (dirtyGroups.size > 10) needsFullRebuild = true;
         }
       }
@@ -1288,6 +1303,52 @@
       dirtyWorks.clear();
       dirtyGroups.clear();
       generation += 1;
+    };
+
+    /**
+     * Checks whether a Dataview page has caught up with Vault file mtime and MetadataCache frontmatter.
+     * Prevents prematurely marking a dirty path as synchronized while Dataview indexing lags behind.
+     */
+    const checkSyncState = (page, filePath, expectedMtime, app, expectedNoteType) => {
+      const targetApp = app || attachedApp;
+      const vaultFile = targetApp?.vault?.getAbstractFileByPath?.(filePath) || null;
+      const cacheFm = vaultFile ? targetApp?.metadataCache?.getFileCache?.(vaultFile)?.frontmatter : null;
+      const targetMtime = Math.max(expectedMtime || 0, typeof vaultFile?.stat?.mtime === "number" ? vaultFile.stat.mtime : 0);
+
+      if (!page) {
+        if (targetApp?.vault && !vaultFile) return "deleted";
+        if (cacheFm && cacheFm.note_type && cacheFm.note_type !== expectedNoteType) return "irrelevant";
+        if (vaultFile) return "lagging";
+        return "deleted";
+      }
+
+      if (page.note_type !== expectedNoteType) {
+        if (cacheFm && cacheFm.note_type === expectedNoteType) return "lagging";
+        return "structural";
+      }
+
+      const pageMtime = timestampOf(page.file?.mtime);
+      if (targetMtime > 0 && pageMtime > 0 && pageMtime < targetMtime) {
+        return "lagging";
+      }
+
+      if (cacheFm) {
+        if (cacheFm.title !== undefined && String(page.title ?? "") !== String(cacheFm.title ?? "")) return "lagging";
+        if (expectedNoteType === "media") {
+          if (cacheFm.status !== undefined && String(page.status ?? "") !== String(cacheFm.status ?? "")) return "lagging";
+          if (cacheFm.series !== undefined && plainText(page.series) !== plainText(cacheFm.series)) return "lagging";
+        } else if (expectedNoteType === "media_collection") {
+          if (cacheFm.collection_kind !== undefined && String(page.collection_kind ?? "") !== String(cacheFm.collection_kind ?? "")) {
+            return "lagging";
+          }
+          if (Array.isArray(cacheFm.collections)) {
+            const pageCols = toArray(page.collections);
+            if (pageCols.length !== cacheFm.collections.length) return "lagging";
+          }
+        }
+      }
+
+      return "synced";
     };
 
     const getDvRevision = app => {
@@ -1311,7 +1372,7 @@
         const ref = app.vault.on(evt, handler);
         attachedDisposers.push(() => app.vault.offref?.(ref));
       };
-      onVault("create", file => markDirtyPath(file?.path, { structural: false }));
+      onVault("create", file => markDirtyPath(file?.path, { structural: false, mtime: file?.stat?.mtime }));
       onVault("delete", file => markDirtyPath(file?.path, { structural: true }));
       onVault("rename", (file, oldPath) => {
         if (isWorkPath(oldPath) || isWorkPath(file?.path) || isGroupPath(oldPath) || isGroupPath(file?.path)) {
@@ -1320,7 +1381,7 @@
       });
 
       if (typeof app.metadataCache?.on === "function") {
-        const ref = app.metadataCache.on("changed", file => markDirtyPath(file?.path, { structural: false }));
+        const ref = app.metadataCache.on("changed", file => markDirtyPath(file?.path, { structural: false, mtime: file?.stat?.mtime }));
         attachedDisposers.push(() => app.metadataCache.offref?.(ref));
       }
 
@@ -1398,56 +1459,83 @@
       );
 
       if (canIncremental) {
-        let allPatched = true;
+        let needsRebuildForStructural = false;
+        let patchedAny = false;
 
         if (dirtyGroups.size > 0) {
           const groupsMap = Array.isArray(groups)
             ? new Map(groups.map(g => [g?.file?.path, g]))
             : null;
           if (!groupsMap && typeof resolvedDv?.page !== "function") {
-            allPatched = false;
+            needsRebuildForStructural = true;
           } else {
-            for (const gp of [...dirtyGroups]) {
+            for (const [gp, expMtime] of [...dirtyGroups.entries()]) {
               const freshGroup = groupsMap ? groupsMap.get(gp) : resolvedDv.page(gp);
-              if (!freshGroup || freshGroup.note_type !== "media_collection") {
-                allPatched = false;
+              const syncState = checkSyncState(freshGroup, gp, expMtime, app, "media_collection");
+              if (syncState === "lagging") {
+                deferredLaggingChecks += 1;
+                continue;
+              }
+              if (syncState === "irrelevant") {
+                dirtyGroups.delete(gp);
+                continue;
+              }
+              if (syncState !== "synced") {
+                needsRebuildForStructural = true;
                 break;
               }
               if (!patchGroupInSnapshot(snapshot, freshGroup)) {
-                allPatched = false;
+                needsRebuildForStructural = true;
                 break;
               }
+              dirtyGroups.delete(gp);
+              patchedAny = true;
             }
           }
         }
 
-        if (allPatched && dirtyWorks.size > 0) {
+        if (!needsRebuildForStructural && dirtyWorks.size > 0) {
           const worksMap = Array.isArray(works)
             ? new Map(works.map(w => [w?.file?.path, w]))
             : null;
           if (!worksMap && typeof resolvedDv?.page !== "function") {
-            allPatched = false;
+            needsRebuildForStructural = true;
           } else {
-            for (const wp of [...dirtyWorks]) {
+            for (const [wp, expMtime] of [...dirtyWorks.entries()]) {
               const freshPage = worksMap ? worksMap.get(wp) : resolvedDv.page(wp);
-              if (!freshPage || freshPage.note_type !== "media") {
-                allPatched = false;
+              const syncState = checkSyncState(freshPage, wp, expMtime, app, "media");
+              if (syncState === "lagging") {
+                deferredLaggingChecks += 1;
+                continue;
+              }
+              if (syncState === "irrelevant") {
+                dirtyWorks.delete(wp);
+                continue;
+              }
+              if (syncState !== "synced") {
+                needsRebuildForStructural = true;
                 break;
               }
               if (!patchWorkInSnapshot(snapshot, freshPage)) {
-                allPatched = false;
+                needsRebuildForStructural = true;
                 break;
               }
+              dirtyWorks.delete(wp);
+              patchedAny = true;
             }
           }
         }
 
-        if (allPatched) {
-          dirtyGroups.clear();
-          dirtyWorks.clear();
-          snapshot.dvRevision = dvRevision;
-          snapshot.builtAt = Date.now();
-          incrementalUpdates += 1;
+        if (!needsRebuildForStructural) {
+          if (patchedAny) {
+            generation += 1;
+            snapshot.generation = generation;
+            snapshot.builtAt = Date.now();
+            incrementalUpdates += 1;
+          }
+          if (dirtyGroups.size === 0 && dirtyWorks.size === 0) {
+            snapshot.dvRevision = dvRevision;
+          }
           return snapshot;
         }
       }
@@ -1470,8 +1558,18 @@
         typeMetaSignature: typeSig
       });
       needsFullRebuild = false;
-      dirtyWorks.clear();
-      dirtyGroups.clear();
+
+      // Retain any dirty entries whose Dataview page still lags behind disk/MetadataCache
+      for (const [wp, expMtime] of [...dirtyWorks.entries()]) {
+        const st = checkSyncState(snapshot.worksByPath.get(wp), wp, expMtime, app, "media");
+        if (st !== "lagging") dirtyWorks.delete(wp);
+        else deferredLaggingChecks += 1;
+      }
+      for (const [gp, expMtime] of [...dirtyGroups.entries()]) {
+        const st = checkSyncState(snapshot.groupsByPath.get(gp), gp, expMtime, app, "media_collection");
+        if (st !== "lagging") dirtyGroups.delete(gp);
+        else deferredLaggingChecks += 1;
+      }
       fullRebuilds += 1;
       return snapshot;
     };
@@ -1522,6 +1620,7 @@
       detachApp,
       markDirtyPath,
       invalidateAll,
+      getGeneration: () => generation,
       peekSnapshot: () => snapshot,
       getSnapshot,
       buildAsync,
@@ -1540,7 +1639,8 @@
         cacheMisses,
         incrementalUpdates,
         fullRebuilds,
-        staleRejections
+        staleRejections,
+        deferredLaggingChecks
       })
     };
   };
