@@ -36,6 +36,9 @@ const vaultInfo = resolveObsidianVault(vaultName, {
 const scale = Number(args.scale || 100);
 const runs = Number(args.runs || (scale <= 1000 ? 7 : 5));
 const withCovers = args["with-covers"] !== false && args["with-covers"] !== "false";
+const rendererModes = args["renderer-modes"] === true;
+assert.ok(Number.isSafeInteger(scale) && scale > 0 && scale <= 5000, "--scale must be an integer between 1 and 5000");
+assert.ok(Number.isSafeInteger(runs) && runs > 0, "--runs must be a positive integer");
 const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 // Tiny valid 1x1 Klein-blue PNG (68 bytes) used for local disposable cover image tests
@@ -46,6 +49,7 @@ const js = `(async () => {
   const tracker = createOwnedFixtureTracker(app);
   const N = ${scale};
   const RUNS = ${runs};
+  const RENDERER_MODES = ${rendererModes};
   const WITH_COVERS = ${JSON.stringify(withCovers)};
   const PNG_B64 = ${JSON.stringify(TINY_PNG_BASE64)};
   const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -69,7 +73,8 @@ const js = `(async () => {
       count: n,
       coldMs: +arr[0].toFixed(2),
       medianMs: +median.toFixed(2),
-      p95Ms: +p95.toFixed(2)
+      p95Ms: +p95.toFixed(2),
+      samplesMs: arr.map(x => +x.toFixed(2))
     };
   };
   const heapMB = () => typeof performance?.memory?.usedJSHeapSize === "number"
@@ -289,6 +294,85 @@ const js = `(async () => {
       };
     };
 
+    // Compare actual Search cards in a disposable vault, not cloned markup.
+    const measureRendererModes = async () => {
+      const rendererFile = app.vault.getAbstractFileByPath("媒体库/视图/渲染/view.js");
+      new Function("window", await app.vault.read(rendererFile))(window);
+      const original = window.__mediaLibraryRender;
+      const note = app.vault.getAbstractFileByPath("媒体库/导航/搜索.md");
+      const modes = N <= 500 ? ["progressive", "sync", "adaptive-120"] : ["progressive", "flush"];
+      const samples = Object.fromEntries(modes.map(mode => [mode, { first: [], complete: [], render: [], flush: [] }]));
+      let active = null;
+      window.__mediaLibraryRender = {
+        ...original,
+        createListRenderer(options) {
+          const sample = active;
+          if (!sample || !options.container.matches(".media-search-results")) return original.createListRenderer(options);
+          const instance = original.createListRenderer({ ...options, syncInitialLimit: 0 });
+          return {
+            ...instance,
+            render(items, renderOptions) {
+              const forceSync = sample.mode === "sync" || (sample.mode === "adaptive-120" && items.length <= 120);
+              const t = performance.now();
+              const outcome = instance.render(items, { ...renderOptions, immediate: forceSync });
+              if (sample.render === undefined) {
+                sample.render = performance.now() - t;
+                sample.total = outcome.total;
+                sample.pending = outcome.pending;
+                if (sample.mode === "flush" && outcome.pending) {
+                  const tFlush = performance.now();
+                  if (!instance.flushAll()) throw new Error("Expected pending renderer to flush");
+                  sample.flush = performance.now() - tFlush;
+                }
+              }
+              return outcome;
+            }
+          };
+        }
+      };
+      try {
+        // Rotate modes to limit warm-up bias.
+        for (let run = 0; run < RUNS; run++) {
+          for (let i = 0; i < modes.length; i++) {
+            const mode = modes[(run + i) % modes.length];
+            const sample = active = { mode };
+            const leaf = app.workspace.getLeaf("tab");
+            openedLeaves.push(leaf);
+            const started = performance.now();
+            await leaf.openFile(note, { state: { mode: "preview" } });
+            const grid = await waitFor(() => {
+              const el = leaf.view?.containerEl?.querySelector(".media-search-results");
+              return el?.children.length ? el : null;
+            }, 30000, 4);
+            if (!grid || sample.total !== N) throw new Error("Unexpected Search fixture count: " + sample.total + " expected " + N);
+            await nextPaint();
+            const first = performance.now() - started;
+            const done = await waitFor(() => !grid.hasAttribute("data-render-pending"), 60000, 8);
+            if (!done || grid.children.length !== N) throw new Error("Incomplete Search hydration: " + grid.children.length);
+            await nextPaint();
+            const result = samples[mode];
+            result.first.push(first);
+            result.complete.push(performance.now() - started);
+            result.render.push(sample.render);
+            if (mode === "flush") {
+              if (!sample.pending || sample.flush === undefined) throw new Error("No pending Search cards to flush");
+              result.flush.push(sample.flush);
+            }
+            leaf.detach();
+            await sleep(35);
+          }
+        }
+      } finally {
+        active = null;
+        window.__mediaLibraryRender = original;
+      }
+      return Object.fromEntries(Object.entries(samples).map(([mode, data]) => [
+        mode, Object.fromEntries(Object.entries(data).map(([key, values]) => [key, stats(values)]))
+      ]));
+    };
+    if (RENDERER_MODES) {
+      results.metrics.rendererModes = await measureRendererModes();
+    } else {
     // 2. Search open + interactive benchmarks (typing, filtering, sorting, scrolling)
     results.metrics.searchOpen = await measurePageOpen("媒体库/导航/搜索.md", ".media-search-card", N, RUNS);
 
@@ -473,6 +557,7 @@ const js = `(async () => {
     revLeaf.detach();
     await sleep(80);
 
+    }
     results.heapAfterMB = heapMB();
     results.registryAfter = window.__mediaLibraryLifecycle?.getStats?.() || null;
   } finally {
@@ -487,4 +572,5 @@ const js = `(async () => {
 const out = evalInObsidian(vaultInfo.name, js, 300000);
 assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 assert.equal(out._cleanup.remaining, 0, "live bench owned fixtures must clean up to 0");
+if (rendererModes) assert.ok(out.metrics.rendererModes, "renderer-mode benchmark did not finish");
 console.log(JSON.stringify(out, null, 2));

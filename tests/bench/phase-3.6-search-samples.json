@@ -1,0 +1,643 @@
+{
+  "environment": "Obsidian desktop 1.14.5; sml-disposable-live-vault; locally generated cards with covers",
+  "sampleCountPerMode": 9,
+  "unit": "ms",
+  "scales": [
+    {
+      "scale": 100,
+      "remainingFixtures": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 77.4,
+            "medianMs": 51.1,
+            "p95Ms": 77.4,
+            "samplesMs": [
+              77.4,
+              41.5,
+              42.1,
+              55.2,
+              54.5,
+              52,
+              43.5,
+              51.1,
+              42.8
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 108.9,
+            "medianMs": 84.2,
+            "p95Ms": 108.9,
+            "samplesMs": [
+              108.9,
+              68.8,
+              69.7,
+              88.1,
+              87.9,
+              85.1,
+              70.5,
+              84.2,
+              70.2
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 2.3,
+            "medianMs": 1.5,
+            "p95Ms": 2.3,
+            "samplesMs": [
+              2.3,
+              1.4,
+              1.5,
+              1.7,
+              1.6,
+              1.4,
+              1.3,
+              1.3,
+              1.6
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "sync": {
+          "first": {
+            "count": 9,
+            "coldMs": 45.5,
+            "medianMs": 45.5,
+            "p95Ms": 50.6,
+            "samplesMs": [
+              45.5,
+              38.9,
+              38.7,
+              45,
+              45.4,
+              47.5,
+              50.6,
+              46.6,
+              49.9
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 69.1,
+            "medianMs": 70.5,
+            "p95Ms": 83.6,
+            "samplesMs": [
+              69.1,
+              71,
+              70.5,
+              68.4,
+              68.9,
+              70.6,
+              83.6,
+              69.8,
+              83.3
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 2.9,
+            "medianMs": 2.8,
+            "p95Ms": 2.9,
+            "samplesMs": [
+              2.9,
+              2.8,
+              2.5,
+              2.8,
+              2.8,
+              2.8,
+              2.7,
+              2.6,
+              2.6
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "adaptive-120": {
+          "first": {
+            "count": 9,
+            "coldMs": 38.6,
+            "medianMs": 46.6,
+            "p95Ms": 52.6,
+            "samplesMs": [
+              38.6,
+              38.6,
+              45.7,
+              46.5,
+              46.6,
+              50.8,
+              51.3,
+              52.6,
+              51.9
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 70.3,
+            "medianMs": 71.9,
+            "p95Ms": 86,
+            "samplesMs": [
+              70.3,
+              71.9,
+              68.9,
+              68.7,
+              70,
+              84.2,
+              84.8,
+              86,
+              85.2
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 2.9,
+            "medianMs": 2.8,
+            "p95Ms": 2.9,
+            "samplesMs": [
+              2.9,
+              2.8,
+              2.8,
+              2.8,
+              2.9,
+              2.9,
+              2.7,
+              2.5,
+              2.6
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        }
+      }
+    },
+    {
+      "scale": 500,
+      "remainingFixtures": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 127.3,
+            "medianMs": 57,
+            "p95Ms": 127.3,
+            "samplesMs": [
+              127.3,
+              38.8,
+              43.5,
+              44.7,
+              58,
+              62,
+              56.7,
+              57.9,
+              57
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 187.9,
+            "medianMs": 120.3,
+            "p95Ms": 187.9,
+            "samplesMs": [
+              187.9,
+              114.1,
+              118.7,
+              120.3,
+              119.3,
+              134.5,
+              117,
+              149.5,
+              147.4
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.6,
+            "medianMs": 1.2,
+            "p95Ms": 1.6,
+            "samplesMs": [
+              1.6,
+              1.3,
+              1.3,
+              1.4,
+              1.2,
+              1.1,
+              1.1,
+              1.1,
+              1.1
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "sync": {
+          "first": {
+            "count": 9,
+            "coldMs": 94.4,
+            "medianMs": 94.1,
+            "p95Ms": 101.5,
+            "samplesMs": [
+              94.4,
+              86.9,
+              88.4,
+              92.7,
+              95.6,
+              94.1,
+              92.9,
+              101.5,
+              96.3
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 100.6,
+            "medianMs": 103,
+            "p95Ms": 134.3,
+            "samplesMs": [
+              100.6,
+              119.6,
+              120.4,
+              101.3,
+              103,
+              102.7,
+              102.6,
+              134.3,
+              122.7
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 12.9,
+            "medianMs": 12.1,
+            "p95Ms": 12.9,
+            "samplesMs": [
+              12.9,
+              12.1,
+              12.5,
+              11.6,
+              12.1,
+              11.9,
+              11.6,
+              12.6,
+              11.7
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "adaptive-120": {
+          "first": {
+            "count": 9,
+            "coldMs": 76.6,
+            "medianMs": 58.6,
+            "p95Ms": 76.6,
+            "samplesMs": [
+              76.6,
+              59.6,
+              44.7,
+              56.1,
+              45.4,
+              56.8,
+              72.7,
+              58.6,
+              60.3
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 136.1,
+            "medianMs": 120.6,
+            "p95Ms": 147.7,
+            "samplesMs": [
+              136.1,
+              120.6,
+              120,
+              121,
+              120.6,
+              117.9,
+              133.5,
+              120.4,
+              147.7
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.3,
+            "medianMs": 1.2,
+            "p95Ms": 1.4,
+            "samplesMs": [
+              1.3,
+              1.2,
+              1.3,
+              1.2,
+              1,
+              1.3,
+              1.4,
+              1.1,
+              1.2
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        }
+      }
+    },
+    {
+      "scale": 1000,
+      "remainingFixtures": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 80.7,
+            "medianMs": 57.1,
+            "p95Ms": 85.7,
+            "samplesMs": [
+              80.7,
+              85.7,
+              55.7,
+              56.4,
+              57.9,
+              55.9,
+              55.5,
+              57.1,
+              58.6
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 268.8,
+            "medianMs": 238.1,
+            "p95Ms": 280.6,
+            "samplesMs": [
+              268.8,
+              280.6,
+              232.6,
+              235.3,
+              252.1,
+              236.6,
+              238.1,
+              251.6,
+              236.1
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.3,
+            "medianMs": 1.2,
+            "p95Ms": 1.3,
+            "samplesMs": [
+              1.3,
+              1.3,
+              1.2,
+              1.1,
+              1.3,
+              1.2,
+              1.2,
+              1.3,
+              1.2
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "flush": {
+          "first": {
+            "count": 9,
+            "coldMs": 59.3,
+            "medianMs": 60.8,
+            "p95Ms": 69.6,
+            "samplesMs": [
+              59.3,
+              60,
+              66.9,
+              68.4,
+              59.6,
+              68,
+              59.6,
+              60.8,
+              69.6
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 87.5,
+            "medianMs": 88.9,
+            "p95Ms": 103.1,
+            "samplesMs": [
+              87.5,
+              88.2,
+              99.2,
+              101.7,
+              87.6,
+              101.4,
+              87.6,
+              88.9,
+              103.1
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.2,
+            "medianMs": 1.2,
+            "p95Ms": 1.3,
+            "samplesMs": [
+              1.2,
+              1.3,
+              1.3,
+              1,
+              1.1,
+              1.2,
+              1.3,
+              1.1,
+              1.1
+            ]
+          },
+          "flush": {
+            "count": 9,
+            "coldMs": 20.6,
+            "medianMs": 20.9,
+            "p95Ms": 22.3,
+            "samplesMs": [
+              20.6,
+              20.6,
+              22.3,
+              20.9,
+              20.7,
+              22.3,
+              21.2,
+              21.3,
+              20.9
+            ]
+          }
+        }
+      }
+    },
+    {
+      "scale": 5000,
+      "remainingFixtures": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 103,
+            "medianMs": 89.3,
+            "p95Ms": 134.3,
+            "samplesMs": [
+              103,
+              134.3,
+              69.7,
+              96.2,
+              70.7,
+              47.9,
+              106.4,
+              89.3,
+              69.4
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 1671.7,
+            "medianMs": 1662.6,
+            "p95Ms": 1742.6,
+            "samplesMs": [
+              1671.7,
+              1662.6,
+              1685.8,
+              1643.4,
+              1589.5,
+              1742.6,
+              1627.8,
+              1677.7,
+              1581.5
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.6,
+            "medianMs": 1.6,
+            "p95Ms": 1.7,
+            "samplesMs": [
+              1.6,
+              1.6,
+              1.6,
+              1.6,
+              1.5,
+              1.4,
+              1.7,
+              1.5,
+              1.4
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "flush": {
+          "first": {
+            "count": 9,
+            "coldMs": 199.9,
+            "medianMs": 240.2,
+            "p95Ms": 341.4,
+            "samplesMs": [
+              199.9,
+              240.2,
+              295.4,
+              227.8,
+              280.7,
+              236.2,
+              341.4,
+              163.3,
+              283.4
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 279.2,
+            "medianMs": 279.2,
+            "p95Ms": 364.7,
+            "samplesMs": [
+              279.2,
+              265.7,
+              316.7,
+              249.3,
+              303,
+              267.1,
+              364.7,
+              241.1,
+              304.4
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.7,
+            "medianMs": 1.6,
+            "p95Ms": 1.8,
+            "samplesMs": [
+              1.7,
+              1.7,
+              1.7,
+              1.6,
+              1.6,
+              1.8,
+              1.6,
+              1.5,
+              1.4
+            ]
+          },
+          "flush": {
+            "count": 9,
+            "coldMs": 120.1,
+            "medianMs": 116.4,
+            "p95Ms": 120.1,
+            "samplesMs": [
+              120.1,
+              117,
+              117.3,
+              112.1,
+              119,
+              115.8,
+              116.4,
+              115.4,
+              112.7
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
