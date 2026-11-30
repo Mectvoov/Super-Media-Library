@@ -50,9 +50,10 @@ Obsidian 版本要求 **≥ 1.13.1**（Meta Bind 的下限）。Imagine、Claudi
 1. 把仓库克隆或下载解压成一个文件夹，用 Obsidian「打开文件夹作为库」指向它。
 2. 按上表安装并启用插件。Imagine 已随本库提供，直接启用即可；不要用官方安装包覆盖定制版本，也无需安装原来的「Imagine 视图右键菜单」。
 3. 设置 → 外观 → CSS 代码片段 → 刷新并启用 `media-library.css`（文件已在 `.obsidian/snippets/`，没启用的话页面会很难看）。
-4. 设置 → Homepage → 启动时打开 `媒体库/首页.md`。
-5. **QuickAdd 要重建一次**：插件配置没有进仓库，需要在 QuickAdd 里重新建一个名为「新增作品」的 Multi 选择，下挂各类型模板。建完把新生成的 choice id 填进 `媒体库/视图/类型/view.js` 里对应类型的 `quickAddChoiceId`（文件顶部 `MEDIA_TYPE_DEFAULTS`，每个类型一个 id），否则首页的「新增」按钮找不到入口。
-6. 豆瓣导入：装好 Douban 插件并登录，路径与字段映射见 `媒体库/配置/豆瓣导入.json`。
+4. 在 Dataview 设置中打开 **Enable JavaScript Queries（启用 JavaScript 查询）**，然后打开 `媒体库/首页.md`。新安装的 Dataview 默认关闭这一项；只启用插件不会让首页的 `dataviewjs` 视图运行。无需为此开启内联 JavaScript。
+5. **QuickAdd 要重建一次**：给每种要用的作品类型建一个独立的 **Multi**（如「新增电影」），启用其命令，并添加对应的 **Template** 子选项。电影子选项使用 `媒体库/模板/手动/手动新增电影.md`；创建目录设为 `媒体库/作品`，可用 `{{VALUE:标题}}` 作文件名格式（请确保文件名唯一）。将每个**类型 Multi** 的 choice ID 分别填进 `媒体库/视图/类型/view.js` 的 `MEDIA_TYPE_DEFAULTS[].quickAddChoiceId`，不要填 Template 子选项的 ID，也不要把所有类型指向同一个 Multi。保存后检查首页该类型的「新增」是否弹出对应子选项。
+6. 如安装了可选的 Homepage 插件，可将启动页设为 `媒体库/首页.md`；不安装时手动打开即可。
+7. 豆瓣导入：安装插件后按需登录；项目路径与字段映射见 `媒体库/配置/豆瓣导入.json`。手动模板创建不要求豆瓣登录。
 
 ### 使用 Imagine
 

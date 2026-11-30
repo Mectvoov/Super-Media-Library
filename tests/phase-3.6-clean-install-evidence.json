@@ -1,0 +1,125 @@
+{
+  "runtime": "macOS Obsidian 1.15.1",
+  "vault": "sml-phase36-clean-package-4aDKgw",
+  "firstOpen": {
+    "pathChoice": "Obsidian starter: Open folder as vault",
+    "enabledPlugins": [],
+    "enabledCssSnippets": []
+  },
+  "setup": {
+    "beforeJs": false,
+    "afterJs": true,
+    "wired": [
+      {
+        "type": "book",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "tv",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "movie",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "anime",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "game",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "variety",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "documentary",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "music",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      },
+      {
+        "type": "short_drama",
+        "parent": true,
+        "child": true,
+        "parentCommand": true,
+        "childCommand": true
+      }
+    ],
+    "versions": {
+      "dataview": "0.5.68",
+      "obsidian-meta-bind-plugin": "1.5.1",
+      "quickadd": "2.33.1",
+      "obsidian-douban-plugin": "2.5.0",
+      "albus-imagine": "2.1.0"
+    }
+  },
+  "creation": {
+    "command": "quickadd:run",
+    "ok": true,
+    "verified": true,
+    "effect": "created",
+    "file": "媒体库/作品/SML-Install-Accept-1796026360.md",
+    "choice": {
+      "id": "75f4f627-f247-41fd-84df-cf7250c1c05d",
+      "name": "手动新增电影",
+      "type": "Template",
+      "currentNote": "none"
+    },
+    "durationMs": 2
+  },
+  "workflow": {
+    "home": true,
+    "quickAddMulti": true,
+    "quickAddActualNote": true,
+    "coverYaml": true,
+    "imagineCoverAvailable": true,
+    "search": true,
+    "coverDecoded": true,
+    "category": true,
+    "progressIncrementMinutes": 10,
+    "history": {
+      "count": 1,
+      "minutes": 120,
+      "recordState": "ended",
+      "result": "completed"
+    },
+    "cleanup": {
+      "attempted": 3,
+      "deleted": 3,
+      "failed": [],
+      "remainingPaths": [],
+      "remaining": 0
+    }
+  },
+  "protectedFilesUnchanged": true,
+  "realNetworkImport": "UNVERIFIED"
+}
