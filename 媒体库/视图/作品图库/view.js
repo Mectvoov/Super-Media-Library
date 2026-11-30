@@ -1,10 +1,23 @@
 await dv.view("媒体库/视图/主题");
+await dv.view("媒体库/视图/领域");
+await dv.view("媒体库/视图/生命周期");
 
 const page = dv.current();
 
 if (!page || page.note_type !== "media") {
   return;
 }
+
+const domain = window.__mediaLibraryDomain;
+const lifecycle = window.__mediaLibraryLifecycle;
+const viewDoc = dv.container?.ownerDocument || document;
+const viewWin = viewDoc?.defaultView || window;
+const scope = lifecycle.acquire({
+  component: dv.component,
+  container: dv.container,
+  viewId: "work-gallery",
+  win: viewWin
+});
 
 const obsidian = window.__mediaLibraryObsidian || {};
 const showNotice = message => {
@@ -19,6 +32,15 @@ const galleryHeading = "## 图库";
 const looseGroup = "未分组";
 const imagePattern = /\.(png|jpe?g|webp|gif|avif|svg|bmp)$/i;
 const embedPattern = /!\[\[([^\][|#\n]+)(?:[|#][^\]\n]*)?\]\]|!\[[^\]\n]*\]\(([^)\n]+)\)/g;
+
+let currentWorkPath = page.file.path;
+
+const runSerialized = task => {
+  if (domain?.runFileWrite && currentWorkPath) {
+    return domain.runFileWrite(app.vault.getName(), currentWorkPath, task);
+  }
+  return task();
+};
 
 const linkText = value => {
   if (value === null || value === undefined) return "";
@@ -175,15 +197,20 @@ const scanGroupFolders = () => {
 let galleryLinks = scanGallery();
 
 const writeGallery = async links => {
-  const target = app.vault.getAbstractFileByPath(page.file.path);
-  if (!target) return;
-  await app.fileManager.processFrontMatter(target, frontmatter => {
-    frontmatter.gallery = links.map(path => `[[${path}]]`);
+  if (scope.isDisposed()) return;
+  await runSerialized(async () => {
+    if (scope.isDisposed()) return;
+    const target = app.vault.getAbstractFileByPath(currentWorkPath);
+    if (!target) return;
+    await app.fileManager.processFrontMatter(target, frontmatter => {
+      frontmatter.gallery = links.map(path => `[[${path}]]`);
+    });
   });
 };
 
 // 让 frontmatter 里的 gallery 跟目录内容保持一致。
 const refreshGallery = async ({ write = true } = {}) => {
+  if (scope.isDisposed()) return false;
   const next = scanGallery();
   const changed = next.join("|") !== galleryLinks.join("|");
   galleryLinks = next;
@@ -192,7 +219,9 @@ const refreshGallery = async ({ write = true } = {}) => {
 };
 
 const refreshPoster = path => {
-  const container = document.querySelector(".media-work-poster");
+  if (scope.isDisposed()) return;
+  const noteRoot = section.closest(".media-library-note") || viewDoc;
+  const container = noteRoot?.querySelector(".media-work-poster");
   if (!container) return;
   const url = app.vault.adapter.getResourcePath(path);
   let image = container.querySelector("img");
@@ -205,18 +234,27 @@ const refreshPoster = path => {
 };
 
 const setCover = async path => {
-  const target = app.vault.getAbstractFileByPath(page.file.path);
-  if (!target) return;
-  await app.fileManager.processFrontMatter(target, frontmatter => {
-    frontmatter.cover = `[[${path}]]`;
+  if (scope.isDisposed()) return;
+  await runSerialized(async () => {
+    if (scope.isDisposed()) return;
+    const target = app.vault.getAbstractFileByPath(currentWorkPath);
+    if (!target) return;
+    await app.fileManager.processFrontMatter(target, frontmatter => {
+      frontmatter.cover = `[[${path}]]`;
+    });
   });
+  if (scope.isDisposed()) return;
   refreshPoster(path);
   showNotice("已设为封面。");
 };
 
 // 从系统文件对话框选本地图片（或整个文件夹），选完直接拷进图库目录。
 const pickExternalFiles = ({ directory = false } = {}) => new Promise(resolve => {
-  const input = document.createElement("input");
+  if (scope.isDisposed()) {
+    resolve([]);
+    return;
+  }
+  const input = viewDoc.createElement("input");
   input.type = "file";
   if (directory) {
     input.setAttribute("webkitdirectory", "");
@@ -226,22 +264,38 @@ const pickExternalFiles = ({ directory = false } = {}) => new Promise(resolve =>
   }
   input.multiple = true;
   input.style.display = "none";
-  document.body.appendChild(input);
+  viewDoc.body.appendChild(input);
   let settled = false;
+  let removeFocus = null;
+  let cancelCleanup = null;
+  let focusTimer = null;
   const finish = files => {
     if (settled) return;
     settled = true;
+    if (focusTimer !== null) {
+      scope.clearTimeout(focusTimer);
+      focusTimer = null;
+    }
+    if (removeFocus) {
+      const fn = removeFocus;
+      removeFocus = null;
+      fn();
+    }
+    if (cancelCleanup) {
+      const fn = cancelCleanup;
+      cancelCleanup = null;
+      fn();
+    }
     input.remove();
     resolve(files);
   };
+  cancelCleanup = scope.addCleanup(() => finish([]), "gallery:file-picker");
   input.addEventListener("change", () => finish(Array.from(input.files || [])));
   input.addEventListener("cancel", () => finish([]));
   // 取消时某些平台不触发 cancel，用窗口重新获得焦点兜底
-  const onFocus = () => {
-    window.removeEventListener("focus", onFocus);
-    window.setTimeout(() => finish([]), 400);
-  };
-  window.addEventListener("focus", onFocus, { once: true });
+  removeFocus = scope.addDomListener(viewWin, "focus", () => {
+    focusTimer = scope.setTimeout(() => finish([]), 400);
+  }, { once: true });
   input.click();
 });
 
@@ -279,6 +333,7 @@ const filesFromDataTransfer = async dataTransfer => {
  * 传了 group 就放进那一组（组里的 ＋ 卡片用它），文件夹导入也按一次导入算一组。
  */
 const importFiles = async (files, { group = "" } = {}) => {
+  if (scope.isDisposed()) return [];
   const list = Array.from(files || []).filter(item => /^image\//.test(item.type || "")
     || imagePattern.test(item.name || ""));
   if (!list.length) {
@@ -292,14 +347,17 @@ const importFiles = async (files, { group = "" } = {}) => {
   const folder = await groupFolder(targetGroup);
   const added = [];
   for (const item of list) {
+    if (scope.isDisposed()) break;
     const target = uniquePath(folder, extensionOf(item.name), fileBaseName(item.name), null);
     const buffer = await item.arrayBuffer();
+    if (scope.isDisposed()) break;
     await app.vault.createBinary(target, buffer);
     added.push(target);
   }
+  if (scope.isDisposed()) return added;
 
   await refreshGallery();
-  render();
+  notifyPeerPanes();
   showNotice(added.length ? `已导入 ${added.length} 张图片。` : "没有新增图片。");
   return added;
 };
@@ -317,6 +375,7 @@ const migrateLooseLinks = async () => {
   await ensureFolder(workFolder);
   let moved = false;
   for (const file of candidates) {
+    if (scope.isDisposed()) break;
     const target = uniquePath(workFolder, extensionOf(file.name), fileBaseName(file.name), file.path);
     try {
       await app.fileManager.renameFile(file, target);
@@ -346,6 +405,7 @@ const normalizeGroups = async () => {
     const folder = `${workFolder}/${name}`;
     await ensureFolder(folder);
     for (const file of loose) {
+      if (scope.isDisposed()) break;
       try {
         await app.fileManager.renameFile(file, `${folder}/${file.name}`);
         changed = true;
@@ -356,6 +416,7 @@ const normalizeGroups = async () => {
   }
 
   for (const child of Array.from(root.children || [])) {
+    if (scope.isDisposed()) break;
     if (!child.children || isStampGroup(child.name)) continue;
     const stamps = child.children
       .filter(file => !file.children)
@@ -401,7 +462,7 @@ if (typeof imagine()?.openMediaLibraryImages === "function") {
       console.warn("无法在 Imagine 中打开作品图库", error);
       showNotice("无法在 Imagine 中打开作品图库。");
     } finally {
-      imagineButton.disabled = false;
+      if (!scope.isDisposed()) imagineButton.disabled = false;
     }
   });
 }
@@ -428,7 +489,7 @@ const groupOrder = map => Array.from(map.keys()).sort((left, right) => {
 // 取一个文本输入（Obsidian 的 window.prompt 在 Electron 里不可用，这里自己开弹窗）。
 const askText = (title, placeholder, initial = "") => new Promise(resolve => {
   const ModalClass = obsidian.Modal;
-  if (typeof ModalClass !== "function") {
+  if (typeof ModalClass !== "function" || scope.isDisposed()) {
     resolve(null);
     return;
   }
@@ -444,12 +505,19 @@ const askText = (title, placeholder, initial = "") => new Promise(resolve => {
   const cancel = row.createEl("button", { text: "取消" });
   const confirm = row.createEl("button", { text: "确定", cls: "mod-cta" });
   let done = false;
+  let cancelScopeCleanup = null;
   const finish = value => {
     if (done) return;
     done = true;
+    if (cancelScopeCleanup) {
+      const fn = cancelScopeCleanup;
+      cancelScopeCleanup = null;
+      fn();
+    }
     modal.close();
     resolve(value);
   };
+  cancelScopeCleanup = scope.addCleanup(() => finish(null), "gallery:askText-modal");
   cancel.addEventListener("click", () => finish(null));
   confirm.addEventListener("click", () => finish(input.value));
   input.addEventListener("keydown", event => {
@@ -459,10 +527,15 @@ const askText = (title, placeholder, initial = "") => new Promise(resolve => {
   modal.onClose = () => {
     if (done) return;
     done = true;
+    if (cancelScopeCleanup) {
+      const fn = cancelScopeCleanup;
+      cancelScopeCleanup = null;
+      fn();
+    }
     resolve(null);
   };
   modal.open();
-  window.setTimeout(() => input.focus(), 50);
+  scope.setTimeout(() => input.focus(), 50);
 });
 
 // 组名只改目录名：时间戳保留，名字接在后面。
@@ -520,14 +593,15 @@ const renderCard = (grid, path) => {
   coverButton.addEventListener("click", async () => {
     coverButton.disabled = true;
     await setCover(path);
-    coverButton.disabled = false;
+    if (!scope.isDisposed()) coverButton.disabled = false;
   });
   const removeButton = cardActions.createEl("button", { cls: "media-gallery-action is-danger", text: "移除" });
   removeButton.addEventListener("click", async () => {
     removeButton.disabled = true;
     await removeImage(path);
+    if (scope.isDisposed()) return;
     await refreshGallery();
-    render();
+    notifyPeerPanes();
     showNotice("已从图库移除并删除图片。");
   });
 };
@@ -568,12 +642,12 @@ const addTile = (grid, group, empty = false) => {
     const target = empty ? "" : group;
     const addImages = async () => {
       const picked = await pickExternalFiles();
-      if (!picked.length) return;
+      if (!picked.length || scope.isDisposed()) return;
       await importFiles(picked, { group: target });
     };
     const addFolder = async () => {
       const picked = await pickExternalFiles({ directory: true });
-      if (!picked.length) return;
+      if (!picked.length || scope.isDisposed()) return;
       await importFiles(picked, { group: target });
     };
     chooseSource(event, addImages, addFolder, tile);
@@ -625,7 +699,7 @@ const renderGroup = (group, paths) => {
     event.stopPropagation();
     block.removeClass("is-drop-target");
     const dropped = await filesFromDataTransfer(event.dataTransfer);
-    if (!dropped.length) return;
+    if (!dropped.length || scope.isDisposed()) return;
     await importFiles(dropped, { group });
   });
   const groupHeader = block.createDiv({ cls: "media-gallery-group-header" });
@@ -664,10 +738,11 @@ const renderGroup = (group, paths) => {
   renameButton.addEventListener("click", async () => {
     const parsed = parseGroup(group);
     const value = await askText("图组名称", "例如：剧照、设定图", parsed ? parsed.name : "");
-    if (value === null) return;
+    if (value === null || scope.isDisposed()) return;
     const next = await renameGroup(group, value.trim());
+    if (scope.isDisposed()) return;
     await refreshGallery();
-    render();
+    notifyPeerPanes();
     if (next !== group) showNotice(`已命名为「${groupLabel(next)}」。`);
   });
 
@@ -677,8 +752,9 @@ const renderGroup = (group, paths) => {
     for (const path of paths) await removeImage(path);
     const folder = app.vault.getAbstractFileByPath(`${workFolder}/${group}`);
     if (folder && !(folder.children || []).length) await app.vault.delete(folder, true);
+    if (scope.isDisposed()) return;
     await refreshGallery();
-    render();
+    notifyPeerPanes();
     showNotice(`已移除「${groupLabel(group)}」并删除其中的图片。`);
   });
 
@@ -722,7 +798,7 @@ const renderGroup = (group, paths) => {
 // 新建一个空图组：没有图也能先占个位置，之后往里放。
 const createEmptyGroup = async () => {
   const value = await askText("新建图组", "组名可以留空，之后再命名", "");
-  if (value === null) return;
+  if (value === null || scope.isDisposed()) return;
   const name = value.trim() ? cleanName(value.trim(), "") : "";
   // 同一秒内连点两次会撞名，往后顺延一秒
   let when = Date.now();
@@ -737,16 +813,18 @@ const createEmptyGroup = async () => {
     showNotice("新建图组失败。");
     return;
   }
+  if (scope.isDisposed()) return;
   if (collapsedGroups.has(group)) {
     collapsedGroups.delete(group);
     saveCollapsed();
   }
   await refreshGallery();
-  render();
+  notifyPeerPanes();
   showNotice(`已新建图组「${groupLabel(group)}」。`);
 };
 
 const render = () => {
+  if (scope.isDisposed()) return;
   Array.from(groupsWrap.children).forEach(child => child.remove());
   const map = groupedLinks();
   // 空组在目录里存在但 gallery 里没有图，也要列出来
@@ -767,8 +845,6 @@ const render = () => {
 };
 
 // 粘贴到「## 图库」一节的图片：按这次粘贴的时间新建一组
-let syncing = false;
-
 const placePastedImage = async (file, group) => {
   if (!file || !imagePattern.test(file.path)) return null;
   const folder = await groupFolder(group);
@@ -813,20 +889,22 @@ const embedTokens = text => {
 };
 
 const syncNoteImages = async () => {
-  if (syncing) return;
-  const target = app.vault.getAbstractFileByPath(page.file.path);
-  if (!target) return;
-  const text = await app.vault.read(target);
-  const bounds = sectionBounds(text);
-  if (!bounds) return;
+  if (scope.isDisposed()) return false;
+  const target = app.vault.getAbstractFileByPath(currentWorkPath);
+  if (!target) return false;
+  const initialText = await app.vault.read(target);
+  if (scope.isDisposed()) return false;
+  const initialBounds = sectionBounds(initialText);
+  if (!initialBounds) return false;
 
-  const sectionText = bounds.lines.slice(bounds.start + 1, bounds.end).join("\n");
+  const sectionText = initialBounds.lines.slice(initialBounds.start + 1, initialBounds.end).join("\n");
   const tokens = embedTokens(sectionText);
-  if (!tokens.length) return;
+  if (!tokens.length) return false;
 
   const captured = new Set();
   const group = stampGroup();
   for (const token of tokens) {
+    if (scope.isDisposed()) return false;
     if (captured.has(token)) continue;
     const source = resolveFile(token);
     if (!source) continue;
@@ -835,10 +913,15 @@ const syncNoteImages = async () => {
     captured.add(token);
   }
 
-  if (!captured.size) return;
+  if (!captured.size || scope.isDisposed()) return false;
 
-  syncing = true;
-  try {
+  await runSerialized(async () => {
+    if (scope.isDisposed()) return;
+    const liveTarget = app.vault.getAbstractFileByPath(currentWorkPath);
+    if (!liveTarget) return;
+    const latestText = await app.vault.read(liveTarget);
+    const bounds = sectionBounds(latestText);
+    if (!bounds) return;
     const rewritten = [];
     let lastBlank = false;
     for (let index = 0; index < bounds.lines.length; index += 1) {
@@ -870,17 +953,17 @@ const syncNoteImages = async () => {
       rewritten.push(hadEmbed ? stripped.replace(/[ \t]{2,}/g, " ") : stripped);
     }
     const nextText = rewritten.join("\n");
-    if (nextText !== text) await app.vault.modify(target, nextText);
-    const changed = await refreshGallery();
-    if (changed) render();
-  } finally {
-    syncing = false;
-  }
+    if (nextText !== latestText) await app.vault.modify(liveTarget, nextText);
+  });
+
+  if (scope.isDisposed()) return false;
+  await refreshGallery();
+  return true;
 };
 
 const importFromComputer = async ({ directory = false } = {}) => {
   const files = await pickExternalFiles({ directory });
-  if (!files.length) return;
+  if (!files.length || scope.isDisposed()) return;
   await importFiles(files);
 };
 
@@ -901,37 +984,173 @@ section.addEventListener("dragleave", event => {
 section.addEventListener("drop", async event => {
   if (!event.dataTransfer) return;
   const dropped = await filesFromDataTransfer(event.dataTransfer);
-  if (!dropped.length) return;
+  if (!dropped.length || scope.isDisposed()) return;
   event.preventDefault();
   section.removeClass("is-drop-target");
   await importFiles(dropped);
 });
 
-const start = async () => {
-  await migrateLooseLinks();
-  await normalizeGroups();
-  await refreshGallery();
-  render();
-  await syncNoteImages();
-};
-
-start().catch(error => console.warn("图库初始化失败", error));
-
+// 共享、引用计数的图库监听器组：
+// - 同一作品打开多个窗格时复用同一组 vault 订阅，避免重复后台同步；
+// - 任一窗格关闭不影响其他窗格；最后一个窗格关闭时自动解绑全部事件并取消定时器；
+// - 文件重命名时迁移键并清理旧键；文件删除时立即销毁监听器组；
+// - 绝不保留已销毁视图的脱离 DOM 闭包。
 const watchers = window.__mediaLibraryGalleryWatchers
   || (window.__mediaLibraryGalleryWatchers = new Map());
-const watchKey = page.file.path;
-if (!watchers.has(watchKey)) {
-  let timer = null;
-  const ref = app.vault.on("modify", file => {
-    if (file.path !== watchKey) return;
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => {
-      syncNoteImages().catch(error => console.warn("图库同步失败", error));
-    }, 600);
+
+const ensureWatcherGroup = workPath => {
+  const existing = watchers.get(workPath);
+  if (existing && typeof existing === "object" && existing.subscribers instanceof Set && !existing.destroyed) {
+    return existing;
+  }
+  // 清理旧版本可能遗留的函数式 watcher
+  if (typeof existing === "function") {
+    try { existing(); } catch {}
+  }
+
+  const group = {
+    currentPath: workPath,
+    subscribers: new Set(),
+    debounceTimer: null,
+    syncing: false,
+    destroyed: false,
+    modifyRef: null,
+    renameRef: null,
+    deleteRef: null,
+    broadcastRefresh() {
+      for (const sub of [...group.subscribers]) {
+        if (sub.isDisposed()) {
+          group.subscribers.delete(sub);
+          continue;
+        }
+        sub.refreshView();
+      }
+      if (group.subscribers.size === 0) group.destroy();
+    },
+    async runSharedSync() {
+      if (group.destroyed || group.syncing) return;
+      const leader = [...group.subscribers].find(sub => !sub.isDisposed());
+      if (!leader) {
+        group.destroy();
+        return;
+      }
+      group.syncing = true;
+      try {
+        await leader.syncNoteImages();
+      } catch (error) {
+        console.warn("图库同步失败", error);
+      } finally {
+        group.syncing = false;
+      }
+      if (!group.destroyed) group.broadcastRefresh();
+    },
+    scheduleSync() {
+      if (group.destroyed) return;
+      if (group.debounceTimer !== null) {
+        window.clearTimeout(group.debounceTimer);
+        group.debounceTimer = null;
+      }
+      group.debounceTimer = window.setTimeout(() => {
+        group.debounceTimer = null;
+        if (group.destroyed) return;
+        void group.runSharedSync();
+      }, 600);
+    },
+    destroy() {
+      if (group.destroyed) return;
+      group.destroyed = true;
+      if (group.debounceTimer !== null) {
+        window.clearTimeout(group.debounceTimer);
+        group.debounceTimer = null;
+      }
+      if (group.modifyRef) app.vault.offref(group.modifyRef);
+      if (group.renameRef) app.vault.offref(group.renameRef);
+      if (group.deleteRef) app.vault.offref(group.deleteRef);
+      group.modifyRef = null;
+      group.renameRef = null;
+      group.deleteRef = null;
+      group.subscribers.clear();
+      if (watchers.get(group.currentPath) === group) {
+        watchers.delete(group.currentPath);
+      }
+    }
+  };
+
+  group.modifyRef = app.vault.on("modify", file => {
+    if (group.destroyed || !file || file.path !== group.currentPath) return;
+    group.scheduleSync();
   });
-  watchers.set(watchKey, () => {
-    window.clearTimeout(timer);
-    app.vault.offref(ref);
-    watchers.delete(watchKey);
+
+  group.renameRef = app.vault.on("rename", (file, oldPath) => {
+    if (group.destroyed || oldPath !== group.currentPath) return;
+    if (watchers.get(oldPath) === group) watchers.delete(oldPath);
+    const nextPath = file?.path || "";
+    group.currentPath = nextPath;
+    if (!nextPath || group.subscribers.size === 0) {
+      group.destroy();
+      return;
+    }
+    watchers.set(nextPath, group);
+    for (const sub of [...group.subscribers]) {
+      if (sub.isDisposed()) group.subscribers.delete(sub);
+      else sub.onPathRenamed(nextPath);
+    }
+    if (group.subscribers.size === 0) group.destroy();
   });
-}
+
+  group.deleteRef = app.vault.on("delete", file => {
+    if (group.destroyed || !file || file.path !== group.currentPath) return;
+    group.destroy();
+  });
+
+  watchers.set(workPath, group);
+  return group;
+};
+
+let activeGroup = ensureWatcherGroup(currentWorkPath);
+
+const notifyPeerPanes = () => {
+  if (scope.isDisposed()) return;
+  if (activeGroup && !activeGroup.destroyed) activeGroup.broadcastRefresh();
+  else render();
+};
+
+const subscriber = {
+  id: scope.id,
+  isDisposed: () => scope.isDisposed(),
+  syncNoteImages,
+  refreshView: () => {
+    if (scope.isDisposed()) return;
+    galleryLinks = scanGallery();
+    render();
+  },
+  onPathRenamed: nextPath => {
+    currentWorkPath = nextPath;
+  }
+};
+
+activeGroup.subscribers.add(subscriber);
+scope.addCleanup(() => {
+  const group = activeGroup;
+  activeGroup = null;
+  if (!group) return;
+  group.subscribers.delete(subscriber);
+  if (group.subscribers.size === 0) group.destroy();
+}, "gallery:watcher-subscriber");
+
+const start = async () => {
+  await migrateLooseLinks();
+  if (scope.isDisposed()) return;
+  await normalizeGroups();
+  if (scope.isDisposed()) return;
+  await refreshGallery();
+  if (scope.isDisposed()) return;
+  render();
+  if (activeGroup && !activeGroup.destroyed && !activeGroup.syncing) {
+    await activeGroup.runSharedSync();
+  }
+};
+
+start().catch(error => {
+  if (!scope.isDisposed()) console.warn("图库初始化失败", error);
+});
