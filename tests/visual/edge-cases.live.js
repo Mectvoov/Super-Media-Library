@@ -7,17 +7,26 @@
  */
 const assert = require("node:assert/strict");
 const {
-  REPO_ROOT,
+  parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
+const args = parseCliArgs();
 const vaultName = resolveVaultName();
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: true
+});
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const v = app.vault, w = app.workspace, old = w.getMostRecentLeaf(), l = w.getLeaf("tab");
   const t = window.__mediaLibraryThemeControllers.get(v.getName()), mode = t.getMode();
   const id = "SML-TEST-VA-" + Date.now(), widths = [320, 375, 560, 768, 1200], result = [];
@@ -40,13 +49,13 @@ const js = `(async () => {
   const mBody = (rows, body = "") => ["---", ...rows, "---", "", body].join("\\n");
 
   try {
-    const series = await v.create("媒体库/合集/" + id + "-series.md", mBody(
+    const series = await tracker.createFile("媒体库/合集/" + id + "-series.md", mBody(
       ["note_type: media_collection", "title: " + id + "超长简体中文测试标题用于窄窗格防溢出检查系列", "collection_kind: series", "cssclasses: [media-library-page]"],
       "\`\`\`dataviewjs\\nawait dv.view(\\"媒体库/视图/合集页\\")\\n\`\`\`"
     ));
     const works = [];
     for (let i = 1; i <= 24; i++) {
-      works.push(await v.create("媒体库/作品/" + id + "-" + i + ".md", mBody(
+      works.push(await tracker.createFile("媒体库/作品/" + id + "-" + i + ".md", mBody(
         [
           "note_type: media", "media_type: tv", "media_format: series",
           "title: " + id + "长标题防挤出测试作品第" + i + "季",
@@ -83,16 +92,14 @@ const js = `(async () => {
     t.setMode(mode);
     l.detach();
     w.setActiveLeaf(old, { focus: false });
-    for (const f of v.getMarkdownFiles().filter(f => f.basename.includes(id))) {
-      try { await v.delete(f, true); } catch {}
-    }
-    result.push({ remainingFixtures: v.getMarkdownFiles().filter(f => f.basename.includes(id)).length });
+    const cleanupReport = await tracker.cleanup();
+    result.push({ remainingFixtures: cleanupReport.remaining });
   }
   return JSON.stringify(result);
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
 const cleanup = out.find(x => "remainingFixtures" in x);
 assert.equal(cleanup?.remainingFixtures, 0);

@@ -9,17 +9,26 @@
  * Usage: node tests/live/home-concurrency.live.js --vault "<VaultName>"
  */
 const {
-  REPO_ROOT,
+  parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
+const args = parseCliArgs();
 const vaultName = resolveVaultName();
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: true
+});
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const vault = app.vault, w = app.workspace, orig = w.getMostRecentLeaf();
   const id = "SML-TEST-HOME-" + Date.now();
   const key = "media-library-search:" + vault.getName();
@@ -43,7 +52,7 @@ const js = `(async () => {
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   })();
 
-  const createFixture = (suffix, cur, started = "2024-01-02") => vault.create(
+  const createFixture = (suffix, cur, started = "2024-01-02") => tracker.createFile(
     "媒体库/作品/" + id + "-" + suffix + ".md",
     [
       "---", "note_type: media", "media_type: tv", "media_format: series",
@@ -145,15 +154,13 @@ const js = `(async () => {
     if (rawSearch === null) localStorage.removeItem(key); else localStorage.setItem(key, rawSearch);
     pop?.detach(); detail?.detach(); b?.detach(); a?.detach();
     w.setActiveLeaf(orig, { focus: false });
-    for (const f of vault.getMarkdownFiles().filter(f => f.basename.includes(id))) {
-      try { await vault.delete(f, true); } catch {}
-    }
-    const rem = vault.getMarkdownFiles().filter(f => f.basename.includes(id)).length;
-    log.push(["remainingFixtures", rem]);
+    tracker.trackGeneratedFilesSinceStart(f => f.path.startsWith("媒体库/记录/") && f.basename.includes(id));
+    const cleanupReport = await tracker.cleanup();
+    log.push(["remainingFixtures", cleanupReport.remaining]);
   }
   return JSON.stringify(log);
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
-console.log(JSON.stringify({ vaultName, results: out }, null, 2));
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
+console.log(JSON.stringify({ vaultName: vaultInfo.name, results: out }, null, 2));

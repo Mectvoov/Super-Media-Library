@@ -1,7 +1,8 @@
 /**
  * Zero-dependency in-memory Obsidian mock for unit and integration tests.
  * Supports simulated frontmatter latency, metadataCache lag, fault injection,
- * and concurrent external write hooks without touching any real Vault files.
+ * concurrent external write hooks, folder trees, binary files, vault events,
+ * and Meta Bind mountable lifecycle tracking without touching any real Vault files.
  */
 const assert = require("node:assert/strict");
 
@@ -17,7 +18,8 @@ function createMockObsidian(options = {}) {
   const fmStore = new Map();     // path -> frontmatter object (persisted disk truth)
   const cacheStore = new Map();  // path -> frontmatter object (metadataCache view, can lag)
   const bodyStore = new Map();   // path -> markdown body string
-  const folders = new Set(["媒体库", "媒体库/作品", "媒体库/合集", "媒体库/记录", "媒体库/配置"]);
+  const binaryStore = new Map(); // path -> ArrayBuffer / Uint8Array
+  const folders = new Set(["媒体库", "媒体库/作品", "媒体库/合集", "媒体库/记录", "媒体库/配置", "媒体库/图库"]);
   const listeners = { create: [], modify: [], delete: [], rename: [] };
 
   let cacheLagMs = options.cacheLagMs || 0;
@@ -30,6 +32,67 @@ function createMockObsidian(options = {}) {
     beforeCreate: null,         // async (path, body) => void (may throw)
     beforeProcess: null,        // async (file, fm) => void (may throw or inject concurrent edit)
     afterProcess: null          // async (file, fm) => void
+  };
+
+  // Realistic Meta Bind 1.5.1 mountable manager mock for D11 testing
+  const activeMountables = new Map();
+  let mountableSeq = 0;
+  const createMetaBindMountable = (fieldType, declaration, filePath, ownerTag = "media-library") => {
+    const uuid = `mb-${++mountableSeq}`;
+    const unmountCbs = [];
+    const mountable = {
+      uuid,
+      ownerTag,
+      fieldType,
+      declaration,
+      filePath,
+      mounted: false,
+      targetEl: undefined,
+      inputField: {
+        unmounted: false,
+        openModal() {},
+        unmount() { this.unmounted = true; }
+      },
+      getUuid() { return uuid; },
+      getFilePath() { return filePath; },
+      isMounted() { return this.mounted; },
+      getTargetEl() { return this.targetEl; },
+      registerUnmountCb(cb) { unmountCbs.push(cb); },
+      mount(el) {
+        if (this.mounted || this.targetEl) return;
+        this.mounted = true;
+        this.targetEl = el;
+        activeMountables.set(uuid, this);
+      },
+      unmount() {
+        if (!this.mounted || !this.targetEl) return;
+        this.mounted = false;
+        activeMountables.delete(uuid);
+        this.inputField?.unmount();
+        for (const cb of [...unmountCbs]) cb();
+        this.targetEl = undefined;
+      }
+    };
+    return mountable;
+  };
+
+  const metaBindPlugin = {
+    manifest: { version: "1.5.1" },
+    mb: {
+      mountableManager: {
+        activeMountables,
+        registerMountable(m) { activeMountables.set(m.getUuid(), m); },
+        unregisterMountable(m) { activeMountables.delete(m.getUuid()); }
+      }
+    },
+    api: {
+      isInlineFieldDeclarationAndGetType(decl) {
+        return String(decl || "").startsWith("INPUT[") ? "INPUT" : null;
+      },
+      createInlineFieldOfTypeFromString(fieldType, declaration, filePath) {
+        return createMetaBindMountable(fieldType, declaration, filePath, "media-library");
+      }
+    }
   };
 
   const makeFileObj = (filePath) => {
@@ -47,6 +110,22 @@ function createMockObsidian(options = {}) {
       parent: { path: parentPath },
       stat: { ctime: Date.now(), mtime: Date.now(), size: 128 }
     };
+  };
+
+  const buildFolderObj = (folderPath) => {
+    const parts = folderPath.split("/");
+    const name = parts[parts.length - 1] || folderPath;
+    const prefix = `${folderPath}/`;
+    const children = [];
+    for (const sub of folders) {
+      if (!sub.startsWith(prefix)) continue;
+      const rest = sub.slice(prefix.length);
+      if (rest && !rest.includes("/")) children.push(buildFolderObj(sub));
+    }
+    for (const f of files.values()) {
+      if (f.parent?.path === folderPath) children.push(f);
+    }
+    return { path: folderPath, name, children };
   };
 
   const ensureParentFolders = (filePath) => {
@@ -116,6 +195,14 @@ function createMockObsidian(options = {}) {
     return f;
   };
 
+  const seedBinary = (filePath, bytes = new Uint8Array([137, 80, 78, 71])) => {
+    ensureParentFolders(filePath);
+    const f = makeFileObj(filePath);
+    files.set(filePath, f);
+    binaryStore.set(filePath, bytes);
+    return f;
+  };
+
   const flushCache = () => {
     for (const [p, fm] of fmStore.entries()) {
       cacheStore.set(p, deepClone(fm));
@@ -124,12 +211,38 @@ function createMockObsidian(options = {}) {
 
   const vault = {
     getName: () => vaultName,
-    getAbstractFileByPath: (p) => files.get(p) || (folders.has(p) ? { path: p, children: [] } : null),
+    adapter: {
+      basePath: "/virtual/disposable-test-vault",
+      getResourcePath: (p) => `app://local/${p}`
+    },
+    getAbstractFileByPath: (p) => files.get(p) || (folders.has(p) ? buildFolderObj(p) : null),
     getFileByPath: (p) => files.get(p) || null,
     getMarkdownFiles: () => [...files.values()].filter(f => f.extension === "md"),
     getFiles: () => [...files.values()],
-    createFolder: async (p) => { folders.add(p); },
+    createFolder: async (p) => {
+      let cur = "";
+      for (const part of String(p || "").split("/").filter(Boolean)) {
+        cur = cur ? `${cur}/${part}` : part;
+        folders.add(cur);
+      }
+    },
     read: async (f) => bodyStore.get(f.path) || "",
+    readBinary: async (f) => binaryStore.get(f.path) || new Uint8Array([137, 80, 78, 71]),
+    createBinary: async (p, data) => {
+      ensureParentFolders(p);
+      const f = makeFileObj(p);
+      files.set(p, f);
+      binaryStore.set(p, data);
+      trace.push({ op: "createBinary", path: p });
+      for (const cb of [...listeners.create]) cb(f);
+      return f;
+    },
+    modifyBinary: async (f, data) => {
+      binaryStore.set(f.path, data);
+      f.stat.mtime = Date.now();
+      trace.push({ op: "modifyBinary", path: f.path });
+      for (const cb of [...listeners.modify]) cb(f);
+    },
     modify: async (f, text) => {
       bodyStore.set(f.path, text);
       f.stat.mtime = Date.now();
@@ -161,14 +274,22 @@ function createMockObsidian(options = {}) {
       fmStore.delete(f.path);
       cacheStore.delete(f.path);
       bodyStore.delete(f.path);
+      binaryStore.delete(f.path);
       trace.push({ op: "trash", path: f.path });
       for (const cb of [...listeners.delete]) cb(f);
     },
     delete: async (f) => {
+      if (folders.has(f.path)) {
+        folders.delete(f.path);
+        trace.push({ op: "delete-folder", path: f.path });
+        for (const cb of [...listeners.delete]) cb(f);
+        return;
+      }
       files.delete(f.path);
       fmStore.delete(f.path);
       cacheStore.delete(f.path);
       bodyStore.delete(f.path);
+      binaryStore.delete(f.path);
       trace.push({ op: "delete", path: f.path });
       for (const cb of [...listeners.delete]) cb(f);
     },
@@ -180,6 +301,9 @@ function createMockObsidian(options = {}) {
     offref: (ref) => {
       if (!ref || !listeners[ref.evt]) return;
       listeners[ref.evt] = listeners[ref.evt].filter(fn => fn !== ref.cb);
+    },
+    trigger: (evt, ...args) => {
+      for (const cb of [...(listeners[evt] || [])]) cb(...args);
     },
     getResourcePath: (f) => `app://local/${f.path}`
   };
@@ -221,13 +345,15 @@ function createMockObsidian(options = {}) {
       const fm = fmStore.get(oldPath);
       const cache = cacheStore.get(oldPath);
       const body = bodyStore.get(oldPath);
-      files.delete(oldPath); fmStore.delete(oldPath); cacheStore.delete(oldPath); bodyStore.delete(oldPath);
+      const bin = binaryStore.get(oldPath);
+      files.delete(oldPath); fmStore.delete(oldPath); cacheStore.delete(oldPath); bodyStore.delete(oldPath); binaryStore.delete(oldPath);
       const updated = makeFileObj(newPath);
       Object.assign(f, updated);
       files.set(newPath, f);
-      fmStore.set(newPath, fm);
+      if (fm !== undefined) fmStore.set(newPath, fm);
       if (cache !== undefined) cacheStore.set(newPath, cache);
-      bodyStore.set(newPath, body);
+      if (body !== undefined) bodyStore.set(newPath, body);
+      if (bin !== undefined) binaryStore.set(newPath, bin);
       trace.push({ op: "rename", from: oldPath, to: newPath });
       for (const cb of [...listeners.rename]) cb(f, oldPath);
     },
@@ -239,7 +365,14 @@ function createMockObsidian(options = {}) {
     openLinkText: async (target) => { trace.push({ op: "workspace.openLinkText", target }); }
   };
 
-  const app = { vault, metadataCache, fileManager, workspace };
+  const plugins = {
+    plugins: {
+      "obsidian-meta-bind-plugin": metaBindPlugin
+    },
+    getPlugin: (id) => (id === "obsidian-meta-bind-plugin" ? metaBindPlugin : null)
+  };
+
+  const app = { vault, metadataCache, fileManager, workspace, plugins };
 
   return {
     app,
@@ -247,9 +380,19 @@ function createMockObsidian(options = {}) {
     fmStore,
     cacheStore,
     bodyStore,
+    binaryStore,
+    folders,
     trace,
     hooks,
+    metaBindPlugin,
+    activeMountables,
+    seedExternalMountable: (filePath = "external/note.md") => {
+      const m = createMetaBindMountable("INPUT", "INPUT[text:external]", filePath, "unrelated-plugin");
+      m.mount({ external: true });
+      return m;
+    },
     seedFile,
+    seedBinary,
     flushCache,
     getFrontmatter: (p) => deepClone(fmStore.get(p)),
     setFrontmatterDirect: (p, patch) => {

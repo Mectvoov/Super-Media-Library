@@ -2,28 +2,43 @@
 
 本项目采用 **Node.js 内置 `node:test`**（零外部 npm 依赖，要求 Node ≥ 20）叠加 **Obsidian CLI 活体测试** 的分层测试架构。所有测试完全独立于个人媒体库记录与 `.obsidian/appearance.json`。
 
+## 缺陷编号权威映射（对齐 Phase 3.0 工程审计报告）
+
+- **D1–D5**（Phase 3.2.2）：双详情页/首页+详情并发进度丢更新、陈旧总量/次数/状态/格式覆写
+- **D6–D7**（Phase 3.2.1）：双详情页/首页+详情并发完成重复落盘、跨目录同名作品历史文件覆盖
+- **D8–D9**（Phase 3.2.3）：作品关系与合集页绕过写队列、陈旧数组覆写、局部失败无条件回滚吞并发修改
+- **D10**（Phase 3.3）：`媒体库/视图/作品图库/view.js` 永久 `vault.on("modify")` 监听器、脱离 DOM 闭包泄漏、重命名/删除后旧键残留与重开陈旧绑定
+- **D11**（Phase 3.3）：`媒体库/视图/作品头图/view.js` 与 `媒体库/视图/合集页/view.js` 的 Meta Bind `mountable` 从未卸载造成 `activeMountables` 累积
+
 ## 目录结构
 
 ```text
 tests/
 ├── fixtures/
-│   ├── mock-obsidian.js        # 零依赖内存 Obsidian Mock（支持缓存延迟、故障注入与并发 Hook）
+│   ├── mock-obsidian.js        # 零依赖内存 Obsidian Mock（含 Meta Bind mountable、图库目录与事件计数）
 │   ├── factory.js              # 确定性合成作品/合集/记录生成器（零个人数据）
-│   ├── view-runner.js          # 轻量 DOM + Dataview 沙箱，用于 Node 直接执行真实生产视图脚本
-│   ├── obsidian-harness.js     # Obsidian CLI 封装 + 个人文件 SHA-256 防篡改守卫
-│   └── disposable-vault.js     # 在 os.tmpdir() 中构建纯净一次性测试 Vault（不含任何个人笔记）
+│   ├── view-runner.js          # 轻量 DOM + Dataview component + 生命周期指标沙箱（支持 rerender/unmount/多窗口）
+│   ├── obsidian-harness.js     # 强校验 Obsidian CLI 封装（路径一致性校验 + 一次性库门禁 + 精确路径所有权清理 + SHA-256 守卫）
+│   └── disposable-vault.js     # 在 os.tmpdir() 中构建带 `.sml-disposable-vault.json` 标记的纯净一次性测试 Vault
 ├── unit/                       # 纯离线单测（node --test tests/unit/*.test.js）
 │   ├── coordinator.test.js     # 共享写协调器：串行、排序加锁、防嵌套死锁、CAS 校验与条件回滚
 │   ├── domain-rules.test.js    # 格式推断、心得乐观锁、查询索引、滚动防覆盖、健康规则
-│   └── recovered-home-progress.test.js # 回收自 sml251.js + test-complete-unit.js
+│   ├── recovered-home-progress.test.js # 回收自 sml251.js + test-complete-unit.js
+│   ├── history-service.test.js # Phase 3.2.1 共享体验历史服务
+│   ├── progress-service.test.js # Phase 3.2.2 共享进度命令服务
+│   ├── relationship-service.test.js # Phase 3.2.3 共享关系服务
+│   ├── test-safety.test.js     # Phase 3.3 测试安全护栏（路径不一致拦截、一次性库门禁、精确所有权清理）
+│   └── lifecycle-registry.test.js # Phase 3.3 共享 LifecycleRegistry 单元测试
 ├── integration/                # 沙箱内真实生产视图集成回归（node --test tests/integration/*.test.js）
-│   ├── history-integrity.test.js       # Phase 3.2.1：并发完成、跨目录同名碰撞、缓存延迟、重开保留
-│   ├── progress-consistency.test.js    # Phase 3.2.2：双详情/首页+详情并发、陈旧总量/次数/状态/格式
-│   └── relationship-integrity.test.js  # Phase 3.2.3：写队列接入、并发合集合并、条件 CAS 回滚
+│   ├── history-integrity.test.js       # Phase 3.2.1（D6–D7）
+│   ├── progress-consistency.test.js    # Phase 3.2.2（D1–D5）
+│   ├── relationship-integrity.test.js  # Phase 3.2.3（D8–D9）
+│   └── lifecycle-management.test.js    # Phase 3.3（D10–D11 及 L1–L6 生命周期回归）
 ├── live/                       # 真实 Obsidian 桌面端活体回归（需 --vault 参数）
-│   ├── home-concurrency.live.js        # 回收自 sml251-live + sml252 + test-complete-live
-│   ├── data-integrity.live.js          # Phase 3.0/3.2 活体完整性端到端回归（--phase 3.2.1|3.2.2|3.2.3|all）
-│   ├── lifecycle-audit.live.js         # 图库 watcher 与 Meta Bind mountable 生命周期审计
+│   ├── home-concurrency.live.js        # 回收自 sml251-live + sml252 + test-complete-live（需一次性库）
+│   ├── data-integrity.live.js          # Phase 3.0/3.2 活体完整性端到端回归（需一次性库）
+│   ├── lifecycle-audit.live.js         # Phase 3.3 D10/D11 强制断言生命周期审计（需一次性库）
+│   ├── lifecycle-stress.live.js        # Phase 3.3 10/50/100 轮压力与内存趋势测试（需一次性库）
 │   ├── interactions.live.js            # 回收自 sml-phase25-* + test-keyboard-theme-details
 │   └── douban-import.live.js           # 回收自 test-anime-douban（默认离线清理验证）
 ├── visual/                     # 视觉防退化与极限布局回归（冻结 Klein Spectrum 3.0）
@@ -32,76 +47,51 @@ tests/
 │   └── capture-screens.live.js         # 回收自 capture-screens.js（使用一次性夹具）
 └── bench/                      # 性能基准套件
     ├── algorithm-scale.bench.js        # Tier B：100 ~ 10,000 作品纯算法中位与 p95（离线）
-    └── obsidian-live.bench.js          # Tier A：100 / 500 / 1,000 活体 Obsidian 渲染基准
+    └── obsidian-live.bench.js          # Tier A：100 / 500 / 1,000 活体 Obsidian 渲染基准（需一次性库）
 ```
+
+## 安全与隔离约束（Phase 3.3 强化）
+
+1. **真实路径交叉校验**：`resolveObsidianVault` 同时校验 `obsidian vaults verbose`、`obsidian vault=<name> vault info=path`、运行中 Obsidian 的 `app.vault.adapter.basePath` 以及可选的 `--vault-path`，任一不一致立即中止。
+2. **精确目标库 SHA-256 守卫**：前后哈希快照严格作用于已解析的目标 Vault 目录，且不再按文件名前缀跳过既有文件。
+3. **一次性测试库门禁**：破坏性、并发与压力测试（`data-integrity.live.js`、`home-concurrency.live.js`、`lifecycle-audit.live.js`、`lifecycle-stress.live.js`、`obsidian-live.bench.js`）默认强制要求目标库包含 `.sml-disposable-vault.json` 标记，拒绝直接命中个人 Vault。
+4. **精确所有权清理**：活体测试通过 `createOwnedFixtureTracker(app)` 精确记录本次创建的每个路径与重命名轨迹，仅删除自身创建的路径，**严禁按前缀模糊扫描删除**，并在异常失败路径同样核验残留为 `0`。
 
 ## 运行命令
 
-### 1. 离线单元测试（无需打开 Obsidian，CI 必跑）
+### 1. 离线单元测试与模拟集成测试（CI 必跑，零 Vault 副作用）
 
 ```sh
 node --test tests/unit/*.test.js
-```
-
-### 2. 沙箱集成测试（真实生产视图代码，零 Vault 副作用）
-
-```sh
 node --test tests/integration/*.test.js
 ```
 
-### 3. 纯算法规模性能基准（100 ~ 10,000 作品，离线）
+### 2. 创建独立一次性测试 Vault（破坏性/并发/压力测试前置）
 
 ```sh
-node tests/bench/algorithm-scale.bench.js
+node tests/fixtures/disposable-vault.js --with-plugins
 ```
 
-### 4. 创建独立一次性测试 Vault（推荐用于破坏性/并发/大规模活体测试）
+该脚本会在系统临时目录中生成仅包含应用视图、配置、导航、模板、样式及必要插件（Dataview / Meta Bind / QuickAdd）的纯净 Vault（零个人笔记、记录与外观配置），并写入 `.sml-disposable-vault.json` 标记。在 Obsidian 中打开该目录作为测试 Vault 后，即可通过 `--vault "<测试Vault名>"` 运行全部活体与压力测试。
+
+### 3. 真实 Obsidian 活体与压力测试
 
 ```sh
-node tests/fixtures/disposable-vault.js
-```
+# Phase 3.3 生命周期强制回归（D10 & D11）
+node tests/live/lifecycle-audit.live.js --vault "<DisposableVaultName>"
 
-该脚本会在系统临时目录中生成仅包含应用视图、配置、导航、模板与样式的纯净 Vault（零个人作品与记录）。在 Obsidian 中打开该目录作为测试 Vault 后，即可通过 `--vault "<测试Vault名>"` 运行全部活体与大规模测试。
+# Phase 3.3 10 / 50 / 100 轮生命周期与内存压力测试
+node tests/live/lifecycle-stress.live.js --vault "<DisposableVaultName>" --cycles 10,50,100
 
-### 5. 真实 Obsidian 活体回归测试
-
-> 所有活体脚本均强制使用 `SML-TEST-*` / `SML-BENCH` 唯一夹具前缀，在运行前后对工作区内的个人笔记与 `.obsidian/appearance.json` 执行 SHA-256 校验，并在 `finally` 中仅清理自身创建的夹具后断言残留为 `0`。
-
-```sh
-# 完整活体数据完整性回归（可按阶段运行 --phase 3.2.1 / 3.2.2 / 3.2.3）
-node tests/live/data-integrity.live.js --vault "<VaultName>" --phase all
+# 完整活体数据完整性回归（D1–D9）
+node tests/live/data-integrity.live.js --vault "<DisposableVaultName>" --phase all
 
 # 首页双窗格 / 独立弹窗并发与重试回归
-node tests/live/home-concurrency.live.js --vault "<VaultName>"
+node tests/live/home-concurrency.live.js --vault "<DisposableVaultName>"
 
 # 搜索重置、滚动恢复、导航栏位置与主题切换
 node tests/live/interactions.live.js --vault "<VaultName>"
 
-# 豆瓣动漫导入离线会话清理（真网豆瓣导入依赖 www.douban.com 连通性）
+# 豆瓣动漫导入离线会话清理
 node tests/live/douban-import.live.js --vault "<VaultName>"
-
-# 生命周期与内存泄漏审计
-node tests/live/lifecycle-audit.live.js --vault "<VaultName>"
-
-# 视觉布局矩阵与极限用例
-node tests/visual/layout-matrix.live.js --vault "<VaultName>"
-node tests/visual/edge-cases.live.js --vault "<VaultName>"
-
-# 活体规模性能基准
-node tests/bench/obsidian-live.bench.js --vault "<VaultName>" --scale 100
 ```
-
-## 历史临时脚本回收清单（14 / 14 全部回收）
-
-| 原临时脚本 | 回收目标文件 | 清理项 |
-| --- | --- | --- |
-| `/tmp/sml251.js` | `tests/unit/recovered-home-progress.test.js` | 移除绝对路径参数，改用 `node:test` |
-| `scratch/test-complete-unit.js` | `tests/unit/recovered-home-progress.test.js` | 合并入统一 `node:test` 套件 |
-| `/tmp/sml-phase25-scroll.js` | `tests/unit/domain-rules.test.js` | 改为离线纯 JS 断言 |
-| `/tmp/sml251-live.js`, `/tmp/sml252.js`, `scratch/test-complete-live.js` | `tests/live/home-concurrency.live.js` | 移除个人作品搜索词，增加 SHA-256 防护 |
-| `/tmp/sml-phase25-final.js`, `live.js`, `write.js`, `probe.js`, `visual.js`, `scratch/test-keyboard-theme-details.js` | `tests/live/interactions.live.js` | 移除个人笔记路径，全部改为一次性夹具 |
-| `scratch/test-anime-douban.js` | `tests/live/douban-import.live.js` | 默认离线验证会话清理，不修改用户类型配置 |
-| `/tmp/sml-visual-audit.js` | `tests/visual/layout-matrix.live.js` | 使用一次性夹具替代读取个人作品 |
-| `/tmp/sml-va-extra.js` | `tests/visual/edge-cases.live.js` | 改为 `--vault` 驱动 + 自动清理 |
-| `scratch/capture-screens.js` | `tests/visual/capture-screens.live.js` | 详情页截图改用一次性夹具，输出到 `--out` |
-| Phase 3.0 审计与基准脚本（5 个） | `tests/live/data-integrity.live.js`, `lifecycle-audit.live.js`, `tests/bench/*` | 移除硬编码路径与 Vault 名，加入防护守卫 |

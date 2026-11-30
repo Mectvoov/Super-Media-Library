@@ -9,15 +9,21 @@
  */
 const assert = require("node:assert/strict");
 const {
-  REPO_ROOT,
+  parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
   assertProtectedFilesUnchanged
 } = require("../fixtures/obsidian-harness.js");
 
+const args = parseCliArgs();
 const vaultName = resolveVaultName();
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: false
+});
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
   const vault = app.vault, vaultName = vault.getName();
@@ -72,7 +78,7 @@ const js = `(async () => {
   }
 })()`;
 
-const out = evalInObsidian(vaultName, js, 60000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 60000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
 if (!out.skipped) assert.equal(out.pass, true, "Douban offline session cleanup must pass");

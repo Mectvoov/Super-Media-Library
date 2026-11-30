@@ -1,6 +1,7 @@
 /**
- * Lightweight DOM & Dataview runner for executing real first-party view scripts
- * in Node integration tests (zero external dependencies like jsdom required).
+ * Lightweight DOM, Dataview component, and lifecycle telemetry runner for
+ * executing real first-party view scripts in Node integration tests
+ * (zero external dependencies like jsdom required).
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -28,6 +29,7 @@ function createMiniElement(tagName, ownerDoc) {
     hidden: false,
     checked: false,
     value: "",
+    scrollTop: 0,
     get textContent() {
       return children.length ? ownText + children.map(c => c.textContent).join("") : ownText;
     },
@@ -133,13 +135,19 @@ function createMiniElement(tagName, ownerDoc) {
     },
     createDiv(opts) { return this.createEl("div", opts); },
     createSpan(opts) { return this.createEl("span", opts); },
-    addEventListener(type, fn) {
+    addEventListener(type, fn, opts) {
       if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(fn);
+      listeners.get(type).push({ fn, once: Boolean(opts?.once) });
     },
     removeEventListener(type, fn) {
       if (!listeners.has(type)) return;
-      listeners.set(type, listeners.get(type).filter(f => f !== fn));
+      listeners.set(type, listeners.get(type).filter(entry => entry.fn !== fn));
+    },
+    _listenerCount(type) {
+      if (type) return (listeners.get(type) || []).length;
+      let total = 0;
+      for (const arr of listeners.values()) total += arr.length;
+      return total;
     },
     dispatchEvent(event) {
       const ev = event || { type: "" };
@@ -147,7 +155,10 @@ function createMiniElement(tagName, ownerDoc) {
       if (!ev.preventDefault) ev.preventDefault = () => {};
       if (!ev.stopPropagation) ev.stopPropagation = () => {};
       const list = [...(listeners.get(ev.type) || [])];
-      for (const fn of list) fn(ev);
+      for (const entry of list) {
+        if (entry.once) this.removeEventListener(ev.type, entry.fn);
+        entry.fn(ev);
+      }
       return true;
     },
     click() {
@@ -156,6 +167,8 @@ function createMiniElement(tagName, ownerDoc) {
     },
     focus() { ownerDoc.activeElement = this; },
     blur() { this.dispatchEvent({ type: "blur", target: this }); },
+    scrollTo(opts) { if (opts && typeof opts.top === "number") this.scrollTop = opts.top; },
+    scrollIntoView() {},
     contains(other) {
       let cur = other;
       while (cur) {
@@ -197,7 +210,6 @@ function createMiniElement(tagName, ownerDoc) {
 
 function matchSingleSelector(el, sel) {
   if (!sel) return false;
-  // Support descendant combinator "A B"
   const parts = sel.split(/\s+/).filter(Boolean);
   if (parts.length > 1) {
     const last = parts[parts.length - 1];
@@ -214,14 +226,12 @@ function matchSingleSelector(el, sel) {
 }
 
 function matchSimple(el, simple) {
-  // Handle :not(.cls)
   let rest = simple;
   const notMatches = [...rest.matchAll(/:not\(([^)]+)\)/g)];
   for (const m of notMatches) {
     if (matchSimple(el, m[1])) return false;
     rest = rest.replace(m[0], "");
   }
-  // Attribute selectors [k="v"] or [k]
   const attrMatches = [...rest.matchAll(/\[([^=\]]+)(?:=["']?([^"'\]]+)["']?)?\]/g)];
   for (const m of attrMatches) {
     const actual = el.getAttribute(m[1]);
@@ -239,27 +249,67 @@ function matchSimple(el, simple) {
   return true;
 }
 
-function createMiniDocument() {
+function createMiniDocument(defaultView = null) {
   const docListeners = new Map();
   const doc = {
+    defaultView,
     activeElement: null,
     createElement(tag) { return createMiniElement(tag, doc); },
-    addEventListener(type, fn) {
+    addEventListener(type, fn, opts) {
       if (!docListeners.has(type)) docListeners.set(type, []);
-      docListeners.get(type).push(fn);
+      docListeners.get(type).push({ fn, once: Boolean(opts?.once) });
     },
     removeEventListener(type, fn) {
       if (!docListeners.has(type)) return;
-      docListeners.set(type, docListeners.get(type).filter(f => f !== fn));
+      docListeners.set(type, docListeners.get(type).filter(entry => entry.fn !== fn));
+    },
+    _listenerCount(type) {
+      if (type) return (docListeners.get(type) || []).length;
+      let total = 0;
+      for (const arr of docListeners.values()) total += arr.length;
+      return total;
     },
     dispatchEvent(ev) {
-      for (const fn of [...(docListeners.get(ev.type) || [])]) fn(ev);
+      for (const entry of [...(docListeners.get(ev.type) || [])]) {
+        if (entry.once) doc.removeEventListener(ev.type, entry.fn);
+        entry.fn(ev);
+      }
     },
     querySelectorAll(sel) { return doc.body.querySelectorAll(sel); },
     querySelector(sel) { return doc.body.querySelector(sel); }
   };
   doc.body = createMiniElement("body", doc);
   return doc;
+}
+
+function createDvComponent() {
+  const callbacks = [];
+  const children = [];
+  let unloaded = false;
+  return {
+    register(fn) {
+      if (typeof fn !== "function") return;
+      if (unloaded) { fn(); return; }
+      callbacks.push(fn);
+    },
+    addChild(child) {
+      children.push(child);
+      if (typeof child?.load === "function") child.load();
+      return child;
+    },
+    unload() {
+      if (unloaded) return;
+      unloaded = true;
+      for (const child of children.splice(0)) {
+        try { child?.unload?.(); } catch {}
+      }
+      for (const fn of callbacks.splice(0)) {
+        try { fn(); } catch {}
+      }
+    },
+    _registeredCount: () => callbacks.length,
+    _isUnloaded: () => unloaded
+  };
 }
 
 function buildDvPage(env, filePath) {
@@ -288,19 +338,25 @@ function makeDvPagesResult(items) {
 
 /**
  * Mounts a real vault view script (or 媒体库/首页.md dataviewjs block) into a simulated note DOM.
+ * Returns `{ host, container, dv, component, rerender, unmount }` where:
+ * - `rerender()` simulates Dataview's real `DataviewJSRenderer.render()` (clears `container` and re-runs
+ *   script on the SAME `dv.component` without calling `unload()`).
+ * - `unmount()` simulates closing the leaf (`component.unload()` + detaching `host` from `document.body`).
  */
-async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPath, noteHost, input }) {
-  const doc = sharedWindow.document;
+async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPath, noteHost, input, targetDocument }) {
+  const doc = targetDocument || sharedWindow.document;
+  const viewWin = doc.defaultView || sharedWindow;
   const host = noteHost || doc.body.createDiv({ cls: "media-library-note" });
   const container = host.createDiv({ cls: "dataview-container" });
+  const component = createDvComponent();
 
   const dv = {
     container,
     currentFilePath: currentPath,
-    component: { register() {} },
-    current: () => buildDvPage(env, currentPath),
+    component,
+    current: () => buildDvPage(env, dv.currentFilePath),
     page: (target) => {
-      const f = env.app.metadataCache.getFirstLinkpathDest(target, currentPath);
+      const f = env.app.metadataCache.getFirstLinkpathDest(target, dv.currentFilePath);
       return f ? buildDvPage(env, f.path) : null;
     },
     pages: (query) => {
@@ -319,6 +375,13 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
       }
       if (normalized === "媒体库/视图/领域") {
         sharedWindow.__mediaLibraryDomain = domain;
+        return;
+      }
+      if (normalized === "媒体库/视图/生命周期") {
+        if (!sharedWindow.__mediaLibraryLifecycle) {
+          const { createLifecycleRegistry } = require(path.join(REPO_ROOT, "媒体库/视图/生命周期/view.js"));
+          sharedWindow.__mediaLibraryLifecycle = createLifecycleRegistry();
+        }
         return;
       }
       if (normalized === "媒体库/视图/历史") {
@@ -345,7 +408,7 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
       const absJs = path.join(REPO_ROOT, `${normalized}/view.js`);
       if (!fs.existsSync(absJs)) return;
       const subCode = fs.readFileSync(absJs, "utf8");
-      const subSandbox = createSandbox(env, sharedWindow, dv, subInput);
+      const subSandbox = createSandbox(env, sharedWindow, viewWin, doc, dv, subInput);
       const fn = vm.runInContext(`(async () => {\n${subCode}\n})`, subSandbox);
       await fn();
     }
@@ -362,20 +425,35 @@ async function mountRealView({ env, domain, sharedWindow, currentPath, viewRelPa
     code = fs.readFileSync(abs, "utf8");
   }
 
-  const sandbox = createSandbox(env, sharedWindow, dv, input);
-  const runner = vm.runInContext(`(async () => {\n${code}\n})`, sandbox);
-  await runner();
-  return { host, container, dv };
+  const execute = async () => {
+    const sandbox = createSandbox(env, sharedWindow, viewWin, doc, dv, input);
+    const runner = vm.runInContext(`(async () => {\n${code}\n})`, sandbox);
+    await runner();
+  };
+
+  await execute();
+
+  const rerender = async () => {
+    container.empty();
+    await execute();
+  };
+
+  const unmount = () => {
+    component.unload();
+    host.remove();
+  };
+
+  return { host, container, dv, component, rerender, unmount };
 }
 
-function createSandbox(env, sharedWindow, dv, input) {
+function createSandbox(env, sharedWindow, viewWin, doc, dv, input) {
   const notices = sharedWindow.__testNotices || (sharedWindow.__testNotices = []);
   class Notice {
     constructor(msg) { this.message = msg; notices.push(String(msg)); }
   }
   const sandbox = {
     window: sharedWindow,
-    document: sharedWindow.document,
+    document: doc,
     app: env.app,
     dv,
     input,
@@ -383,24 +461,162 @@ function createSandbox(env, sharedWindow, dv, input) {
     Event: class { constructor(type, opts = {}) { this.type = type; Object.assign(this, opts); } },
     CustomEvent: class { constructor(type, opts = {}) { this.type = type; this.detail = opts.detail; } },
     setIcon: (el, name) => el.setText(name),
-    requestAnimationFrame: fn => setTimeout(fn, 0),
-    setTimeout,
-    clearTimeout,
+    ResizeObserver: viewWin.ResizeObserver,
+    MutationObserver: viewWin.MutationObserver,
+    IntersectionObserver: viewWin.IntersectionObserver,
+    requestAnimationFrame: viewWin.requestAnimationFrame,
+    cancelAnimationFrame: viewWin.cancelAnimationFrame,
+    setTimeout: viewWin.setTimeout,
+    clearTimeout: viewWin.clearTimeout,
+    setInterval: viewWin.setInterval,
+    clearInterval: viewWin.clearInterval,
     console: { ...console, error: (...a) => { (sharedWindow.__testErrors ||= []).push(a.map(String).join(" ")); }, warn: () => {}, debug: () => {} },
     Map, Set, WeakMap, Array, Object, Number, String, Boolean, Math, Date, JSON, RegExp, Error, Promise
   };
   return vm.createContext(sandbox);
 }
 
-function createSharedTestWindow(domain) {
+function createWindowRuntime(metrics) {
   const doc = createMiniDocument();
+  const winListeners = new Map();
+  const mediaQueries = new Map();
+
+  const trackedSetTimeout = (fn, delay, ...args) => {
+    const handle = setTimeout(() => {
+      metrics.activeTimers.delete(handle);
+      fn(...args);
+    }, delay);
+    metrics.activeTimers.add(handle);
+    return handle;
+  };
+  const trackedClearTimeout = (handle) => {
+    if (handle === null || handle === undefined) return;
+    metrics.activeTimers.delete(handle);
+    clearTimeout(handle);
+  };
+  const trackedSetInterval = (fn, delay, ...args) => {
+    const handle = setInterval(() => fn(...args), delay);
+    metrics.activeIntervals.add(handle);
+    return handle;
+  };
+  const trackedClearInterval = (handle) => {
+    if (handle === null || handle === undefined) return;
+    metrics.activeIntervals.delete(handle);
+    clearInterval(handle);
+  };
+  const trackedRAF = (fn) => trackedSetTimeout(() => fn(Date.now()), 0);
+  const trackedCancelRAF = (handle) => trackedClearTimeout(handle);
+
+  class TrackedObserver {
+    constructor(kind, cb) {
+      this._kind = kind;
+      this._cb = cb;
+      this._active = false;
+      this._targets = new Set();
+    }
+    observe(target) {
+      this._active = true;
+      this._targets.add(target);
+      metrics.activeObservers.add(this);
+    }
+    unobserve(target) {
+      this._targets.delete(target);
+      if (this._targets.size === 0) this.disconnect();
+    }
+    disconnect() {
+      this._active = false;
+      this._targets.clear();
+      metrics.activeObservers.delete(this);
+    }
+    _trigger(records = []) {
+      if (this._active) this._cb(records, this);
+    }
+  }
+
+  class ResizeObserver extends TrackedObserver {
+    constructor(cb) { super("ResizeObserver", cb); }
+  }
+  class MutationObserver extends TrackedObserver {
+    constructor(cb) { super("MutationObserver", cb); }
+  }
+  class IntersectionObserver extends TrackedObserver {
+    constructor(cb) { super("IntersectionObserver", cb); }
+  }
+
   const win = {
     document: doc,
-    localStorage: { getItem: () => null, setItem: () => {} },
-    setTimeout,
-    clearTimeout,
-    requestAnimationFrame: fn => setTimeout(fn, 0),
+    localStorage: {
+      _map: new Map(),
+      getItem(k) { return this._map.has(k) ? this._map.get(k) : null; },
+      setItem(k, v) { this._map.set(k, String(v)); },
+      removeItem(k) { this._map.delete(k); }
+    },
+    setTimeout: trackedSetTimeout,
+    clearTimeout: trackedClearTimeout,
+    setInterval: trackedSetInterval,
+    clearInterval: trackedClearInterval,
+    requestAnimationFrame: trackedRAF,
+    cancelAnimationFrame: trackedCancelRAF,
+    ResizeObserver,
+    MutationObserver,
+    IntersectionObserver,
     prompt: () => null,
+    addEventListener(type, fn, opts) {
+      if (!winListeners.has(type)) winListeners.set(type, []);
+      winListeners.get(type).push({ fn, once: Boolean(opts?.once) });
+    },
+    removeEventListener(type, fn) {
+      if (!winListeners.has(type)) return;
+      winListeners.set(type, winListeners.get(type).filter(entry => entry.fn !== fn));
+    },
+    _listenerCount(type) {
+      if (type) return (winListeners.get(type) || []).length;
+      let total = 0;
+      for (const arr of winListeners.values()) total += arr.length;
+      return total;
+    },
+    matchMedia(query) {
+      if (!mediaQueries.has(query)) {
+        const mqlListeners = new Set();
+        mediaQueries.set(query, {
+          media: query,
+          matches: false,
+          addEventListener(type, fn) {
+            if (type === "change") {
+              mqlListeners.add(fn);
+              metrics.activeMediaQueryListeners.add(fn);
+            }
+          },
+          removeEventListener(type, fn) {
+            if (type === "change") {
+              mqlListeners.delete(fn);
+              metrics.activeMediaQueryListeners.delete(fn);
+            }
+          },
+          _trigger(matches) {
+            this.matches = matches;
+            for (const fn of [...mqlListeners]) fn({ matches, media: query });
+          },
+          _listenerCount: () => mqlListeners.size
+        });
+      }
+      return mediaQueries.get(query);
+    },
+    __metrics: metrics
+  };
+  doc.defaultView = win;
+  return win;
+}
+
+function createSharedTestWindow(domain) {
+  const metrics = {
+    activeTimers: new Set(),
+    activeIntervals: new Set(),
+    activeObservers: new Set(),
+    activeMediaQueryListeners: new Set()
+  };
+  const win = createWindowRuntime(metrics);
+  Object.assign(win, {
     __mediaLibraryDomain: domain,
     __mediaLibraryCardArtwork: { mount(host, { label }) { host.createSpan({ text: label || "作品" }); } },
     __mediaLibraryTypeControllers: new Map([
@@ -414,6 +630,10 @@ function createSharedTestWindow(domain) {
           { id: "documentary", label: "纪录片", unit: "部", path: "媒体库/导航/纪录片", format: "movie", flexibleFormat: true }
         ],
         getType: id => ({ id, label: id, flexibleFormat: id === "documentary" }),
+        getBrowsableTypes: () => [
+          { id: "movie", label: "电影" },
+          { id: "tv", label: "电视剧" }
+        ],
         isEnabled: () => true,
         progressType: page => domain.formatFor(page)
       }]
@@ -424,8 +644,12 @@ function createSharedTestWindow(domain) {
     },
     __testNotices: [],
     __testErrors: []
-  };
+  });
   return win;
+}
+
+function createSecondaryWindow(sharedWindow) {
+  return createWindowRuntime(sharedWindow.__metrics);
 }
 
 function createDetailNoteHost(doc, initialStatus = "进行中") {
@@ -446,7 +670,9 @@ function createDetailNoteHost(doc, initialStatus = "进行中") {
 module.exports = {
   REPO_ROOT,
   createMiniDocument,
+  createDvComponent,
   createSharedTestWindow,
+  createSecondaryWindow,
   createDetailNoteHost,
   mountRealView
 };

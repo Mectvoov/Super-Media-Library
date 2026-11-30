@@ -7,20 +7,27 @@
 const os = require("node:os");
 const path = require("node:path");
 const {
-  REPO_ROOT,
   parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
 const args = parseCliArgs();
 const vaultName = resolveVaultName();
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: false
+});
 const outDir = path.resolve(args.out || path.join(os.tmpdir(), "sml-visual-captures"));
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const fs = require("node:fs");
   const path = require("node:path");
   const electron = require("electron");
@@ -42,7 +49,7 @@ const js = `(async () => {
   let fixture = null;
   const saved = [];
   try {
-    fixture = await v.create("媒体库/作品/" + id + ".md", [
+    fixture = await tracker.createFile("媒体库/作品/" + id + ".md", [
       "---", "note_type: media", "media_type: tv", "media_format: series",
       "title: " + JSON.stringify("合成截图示例剧集"), "status: 进行中",
       "current_episode: 5", "episode_count: 12", "experience_index: 1",
@@ -85,11 +92,11 @@ const js = `(async () => {
     theme.setMode(origMode);
     leaf.detach();
     w.setActiveLeaf(orig, { focus: false });
-    if (fixture) { try { await v.delete(fixture, true); } catch {} }
+    await tracker.cleanup();
   }
   return JSON.stringify(saved);
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify({ outDir, captured: out }, null, 2));

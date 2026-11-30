@@ -12,17 +12,26 @@
  */
 const assert = require("node:assert/strict");
 const {
-  REPO_ROOT,
+  parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
+const args = parseCliArgs();
 const vaultName = resolveVaultName();
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: false
+});
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const vault = app.vault, w = app.workspace, orig = w.getMostRecentLeaf();
   const id = "SML-TEST-UX-" + Date.now();
   const key = "media-library-search:" + vault.getName();
@@ -44,7 +53,7 @@ const js = `(async () => {
 
   try {
     const fixtureTitle = id + "-克莱因星际测试";
-    const f = await vault.create("媒体库/作品/" + fixtureTitle + ".md", [
+    const f = await tracker.createFile("媒体库/作品/" + fixtureTitle + ".md", [
       "---", "note_type: media", "media_type: movie", "media_format: movie",
       "title: " + JSON.stringify(fixtureTitle), "status: 进行中",
       "runtime_minutes: 120", "current_minutes: 30", "experience_index: 1",
@@ -124,15 +133,12 @@ const js = `(async () => {
     if (rawSearch === null) localStorage.removeItem(key); else localStorage.setItem(key, rawSearch);
     leaf?.detach();
     w.setActiveLeaf(orig, { focus: false });
-    for (const f of vault.getMarkdownFiles().filter(f => f.basename.includes(id))) {
-      try { await vault.delete(f, true); } catch {}
-    }
-    log._cleanup = { remaining: vault.getMarkdownFiles().filter(f => f.basename.includes(id)).length };
+    log._cleanup = await tracker.cleanup();
   }
   return JSON.stringify(log);
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 assert.equal(out._cleanup.remaining, 0);
 console.log(JSON.stringify(out, null, 2));

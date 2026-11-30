@@ -6,17 +6,26 @@
  */
 const assert = require("node:assert/strict");
 const {
-  REPO_ROOT,
+  parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
+const args = parseCliArgs();
 const vaultName = resolveVaultName();
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: false
+});
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const w = app.workspace, v = app.vault, old = w.getMostRecentLeaf(), l = w.getLeaf("tab");
   const theme = window.__mediaLibraryThemeControllers.get(v.getName());
   const oldMode = theme.getMode();
@@ -31,14 +40,13 @@ const js = `(async () => {
   const rnd = x => Math.round(x * 10) / 10;
 
   try {
-    const sampleWork = await v.create("媒体库/作品/" + id + ".md", [
+    const sampleWork = await tracker.createFile("媒体库/作品/" + id + ".md", [
       "---", "note_type: media", "media_type: tv", "media_format: series",
       "title: " + JSON.stringify(id + "-视觉测试剧"), "status: 进行中",
       "current_episode: 3", "episode_count: 12", "experience_index: 1",
       "cssclasses: [media-library-note]", "---", "",
       "\`\`\`dataviewjs", 'await dv.view("媒体库/视图/作品头图")', "\`\`\`"
     ].join("\\n"));
-    created.push(sampleWork);
     await sleep(300);
 
     const targets = [
@@ -80,11 +88,11 @@ const js = `(async () => {
     theme.setMode(oldMode);
     l.detach();
     w.setActiveLeaf(old, { focus: false });
-    for (const f of created) { try { await v.delete(f, true); } catch {} }
+    await tracker.cleanup();
   }
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
 assert.equal(out.totalIssues, 0, "Visual layout matrix must have 0 overflow issues");

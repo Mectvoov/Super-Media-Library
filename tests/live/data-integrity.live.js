@@ -9,20 +9,27 @@
  */
 const assert = require("node:assert/strict");
 const {
-  REPO_ROOT,
   parseCliArgs,
   resolveVaultName,
+  resolveObsidianVault,
   evalInObsidian,
   snapshotProtectedFiles,
-  assertProtectedFilesUnchanged
+  assertProtectedFilesUnchanged,
+  buildOwnedFixtureTrackerCode
 } = require("../fixtures/obsidian-harness.js");
 
 const args = parseCliArgs();
 const vaultName = resolveVaultName();
+const vaultInfo = resolveObsidianVault(vaultName, {
+  expectedPath: args["vault-path"] || null,
+  requireDisposable: true
+});
 const phase = args.phase || "all";
-const beforeSnap = snapshotProtectedFiles(REPO_ROOT, "SML-TEST-");
+const beforeSnap = snapshotProtectedFiles(vaultInfo.path);
 
 const js = `(async () => {
+  ${buildOwnedFixtureTrackerCode()}
+  const tracker = createOwnedFixtureTracker(app);
   const phase = ${JSON.stringify(phase)};
   const id = "SML-TEST-INT-" + Date.now();
   const results = {};
@@ -92,7 +99,7 @@ await dv.view("媒体库/视图/合集页")
 \\\`\\\`\\\`
 \`;
   const createFile = async (p, content) => {
-    const f = await app.vault.create(p, content);
+    const f = await tracker.createFile(p, content);
     await waitFor(() => app.metadataCache.getFileCache(f)?.frontmatter?.note_type);
     return f;
   };
@@ -304,17 +311,14 @@ await dv.view("媒体库/视图/合集页")
   } finally {
     for (const leaf of openedLeaves) { try { leaf.detach(); } catch {} }
     document.querySelectorAll(".media-work-relation-overlay, .media-collection-add-overlay").forEach(el => el.remove());
-    const leftover = app.vault.getMarkdownFiles().filter(f => f.path.includes(id));
-    for (const f of leftover) { try { await app.vault.delete(f, true); } catch {} }
-    const subFolder = app.vault.getAbstractFileByPath("媒体库/作品/" + id + "-sub");
-    if (subFolder) { try { await app.vault.delete(subFolder, true); } catch {} }
-    results._cleanup = { remaining: app.vault.getMarkdownFiles().filter(f => f.path.includes(id)).length };
+    tracker.trackGeneratedFilesSinceStart(f => f.path.startsWith("媒体库/记录/") && f.path.includes(id));
+    results._cleanup = await tracker.cleanup();
   }
   return JSON.stringify(results);
 })()`;
 
-const out = evalInObsidian(vaultName, js, 120000);
-assertProtectedFilesUnchanged(beforeSnap, REPO_ROOT, "SML-TEST-");
+const out = evalInObsidian(vaultInfo.name, js, 120000);
+assertProtectedFilesUnchanged(beforeSnap, vaultInfo.path);
 console.log(JSON.stringify(out, null, 2));
 assert.equal(out._cleanup.remaining, 0, "residual fixtures must be 0");
 if (!args["allow-fail"]) {
