@@ -312,3 +312,38 @@ describe("Phase 3.4.2 — Search & Category Shared Index Integration", () => {
     sharedWindow.__mediaLibraryIndex.disposeAll();
   });
 });
+
+it("refreshes an already mounted Search after a status change and releases its refresh listener", async () => {
+  const env = createMockObsidian({ vaultName: "disposable-search-refresh" });
+  seedSharedLibrary(env);
+  const workspace = env.app.workspace;
+  const handlers = new Set();
+  workspace.on = (event, callback) => {
+    const ref = { event, callback };
+    handlers.add(ref);
+    return ref;
+  };
+  workspace.offref = ref => handlers.delete(ref);
+  workspace.trigger = (event, ...args) => {
+    for (const ref of [...handlers]) if (ref.event === event) ref.callback(...args);
+  };
+  const sharedWindow = createSharedTestWindow(domain);
+  const view = await mountRealView({
+    viewRelPath: "媒体库/视图/搜索/view.js", env, domain, sharedWindow, currentPath: "媒体库/导航/搜索.md"
+  });
+  const needle = "绝命毒师";
+  const cards = () => view.container.querySelectorAll(".media-search-card");
+  const showsChangedWork = () => cards().some(card => card.textContent.includes(needle));
+  const select = view.container.querySelector('select[aria-label="状态筛选"]');
+  select.value = "已完成";
+  select.dispatchEvent({ type: "change" });
+  assert.equal(showsChangedWork(), false);
+  env.setFrontmatterDirect("媒体库/作品/绝命毒师.md", { status: "已完成" });
+  env.app.plugins.plugins.dataview.index.revision += 1;
+  workspace.trigger("dataview:refresh-views");
+  await new Promise(resolve => setTimeout(resolve, 170));
+  assert.equal(showsChangedWork(), true, "open Search must use the new index after Dataview refresh");
+  const listenerCount = handlers.size;
+  view.component.unload();
+  assert.equal(handlers.size, listenerCount - 1, "closing Search removes its refresh handler only");
+});

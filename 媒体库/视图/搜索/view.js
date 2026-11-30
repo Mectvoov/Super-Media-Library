@@ -100,6 +100,10 @@ const setAppIcon = (element, name, fallback) => {
 const indexService = indexController.getForVault(app, viewDoc);
 let snapshot = indexService.getSnapshot({ app, dv, typeMeta });
 let entries = snapshot.entries;
+const refreshSnapshot = () => {
+  snapshot = indexService.getSnapshot({ app, dv, typeMeta });
+  entries = snapshot.entries;
+};
 const mediaPages = entries.map(entry => entry.page);
 const browsableTypeDefinitions = typeController?.getBrowsableTypes(mediaPages)
   || typeDefinitions.filter(type => mediaPages.some(page => page.media_type === type.id));
@@ -337,8 +341,7 @@ const listRenderer = renderController.createListRenderer({
   syncInitialLimit: 120,
   onStaleIndex: () => {
     if (scope.isDisposed() || !root.isConnected) return;
-    snapshot = indexService.getSnapshot({ app, dv, typeMeta });
-    entries = snapshot.entries;
+    refreshSnapshot();
     render();
   }
 });
@@ -432,6 +435,12 @@ resetButton.addEventListener("click", () => {
   searchInput.focus();
 });
 
+// A fully mounted (especially synchronous) result has no pending render batch
+// to notice a new index generation. Refresh its data when Dataview refreshes.
+scope.onEvent(app.workspace, "dataview:refresh-views", () => {
+  refreshSnapshot();
+  refresh.schedule();
+});
 render();
 queryController.bindScroll(root, state, persistState, scope);
 if (!state.query && state.scrollTop < 100) {
