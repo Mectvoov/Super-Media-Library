@@ -1,6 +1,7 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/领域");
 await dv.view("媒体库/视图/生命周期");
+await dv.view("媒体库/视图/索引");
 await dv.view("媒体库/视图/关系");
 await dv.view("媒体库/视图/删除");
 
@@ -29,7 +30,9 @@ await dv.view("媒体库/视图/导航栏", {
 });
 
 const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
-const typeLabels = Object.fromEntries((typeController?.getTypes() || []).map(type => [type.id, type.label]));
+const typeDefinitions = typeController?.getTypes() || [];
+const typeMeta = Object.fromEntries(typeDefinitions.map(type => [type.id, type]));
+const typeLabels = Object.fromEntries(typeDefinitions.map(type => [type.id, type.label]));
 
 const kindLabels = {
   series: "系列",
@@ -109,45 +112,18 @@ const releaseDateValue = value => {
 const kind = kindLabels[page.collection_kind] || "合集";
 const isSeries = page.collection_kind === "series";
 
-const allGroups = dv.pages('"媒体库/合集"')
-  .where(group => group.note_type === "media_collection")
-  .array();
-const seriesGroups = allGroups.filter(group => group.collection_kind === "series");
+const indexService = window.__mediaLibraryIndex.getForVault(app, viewDoc);
+const snapshot = indexService.getSnapshot({ app, dv, typeMeta });
+const groupData = snapshot.getGroupData(page.file.path);
 
-const parentCollections = isSeries
-  ? allGroups.filter(group =>
-      group.collection_kind === "collection"
-      && toArray(page.collections).some(value => pointsToPage(value, group))
-    )
-  : [];
-
-const allWorks = dv.pages('"媒体库/作品"')
-  .where(work => work.note_type === "media")
-  .array();
-
-const linkedSeries = isSeries
-  ? []
-  : seriesGroups.filter(group => toArray(group.collections).some(pointsToCurrent));
-const directMembers = isSeries
-  ? []
-  : allWorks.filter(work => toArray(work.collections).some(pointsToCurrent));
-const inheritedSeriesFor = work => linkedSeries.filter(group => pointsToPage(work.series, group));
-const inheritedMembers = isSeries
-  ? []
-  : allWorks.filter(work => inheritedSeriesFor(work).length > 0);
-const memberMap = new Map(
-  (isSeries ? allWorks.filter(work => pointsToCurrent(work.series)) : [...directMembers, ...inheritedMembers])
-    .map(work => [work.file.path, work])
-);
-const members = [...memberMap.values()]
-  .sort((left, right) => {
-    const dateOrder = releaseDateValue(left.release_date).localeCompare(releaseDateValue(right.release_date));
-    if (dateOrder !== 0) return dateOrder;
-    return String(left.title || left.file.name).localeCompare(
-      String(right.title || right.file.name),
-      "zh-Hans-CN"
-    );
-  });
+const seriesGroups = snapshot.series;
+const parentCollections = isSeries ? groupData.parentCollections : [];
+const allWorks = snapshot.entries.map(entry => entry.page);
+const linkedSeries = isSeries ? [] : groupData.linkedSeries;
+const directMembers = isSeries ? [] : groupData.directMembers;
+const inheritedSeriesFor = work => snapshot.getInheritedSeriesForWork(page.file.path, work.file.path);
+const inheritedMembers = isSeries ? [] : groupData.inheritedMembers;
+const members = groupData.members;
 
 const title = page.title || page.file.name;
 const currentGroupLink = `[[${page.file.name}]]`;

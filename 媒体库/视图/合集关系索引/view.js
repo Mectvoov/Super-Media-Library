@@ -1,5 +1,6 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/生命周期");
+await dv.view("媒体库/视图/索引");
 
 const viewDoc = dv.container?.ownerDocument || document;
 const viewWin = viewDoc?.defaultView || window;
@@ -9,32 +10,6 @@ const scope = window.__mediaLibraryLifecycle.acquire({
   viewId: "collection-index",
   win: viewWin
 });
-
-const toArray = value => {
-  if (!value) return [];
-  if (Array.isArray(value)) return value;
-  if (typeof value.array === "function") return value.array();
-  return [value];
-};
-
-const linkPath = value => {
-  if (!value) return "";
-  if (value.path) return String(value.path).replace(/\.md$/i, "");
-  return String(value)
-    .replace(/^\[\[/, "")
-    .replace(/\]\]$/, "")
-    .split("|")[0]
-    .replace(/\.md$/i, "");
-};
-
-const pointsTo = (value, targetPage) => {
-  const target = linkPath(value);
-  if (!target || !targetPage?.file) return false;
-  const pagePath = targetPage.file.path.replace(/\.md$/i, "");
-  return target === pagePath
-    || target === targetPage.file.name
-    || target.endsWith(`/${targetPage.file.name}`);
-};
 
 const resourceUrl = (value, sourcePath) => {
   const raw = value?.path ?? String(value || "");
@@ -57,13 +32,6 @@ const yearText = value => {
 };
 
 const titleOf = page => page?.title || page?.file?.name || "未命名";
-const sortByTitle = (left, right) => titleOf(left).localeCompare(titleOf(right), "zh-Hans-CN");
-const sortWorks = items => [...items].sort((left, right) => {
-  const dateOrder = releaseDateValue(left.release_date).localeCompare(releaseDateValue(right.release_date));
-  return dateOrder || sortByTitle(left, right);
-});
-
-const uniqueWorks = items => [...new Map(items.map(item => [item.file.path, item])).values()];
 
 const addIcon = (element, name) => {
   try {
@@ -84,54 +52,14 @@ const addInternalLink = (parent, page, label, cls = "") => {
   return link;
 };
 
-const allGroups = dv.pages('"媒体库/合集"')
-  .where(page => page.note_type === "media_collection")
-  .array();
+const typeController = window.__mediaLibraryTypeControllers?.get(app.vault.getName());
+const typeMeta = Object.fromEntries((typeController?.getTypes() || []).map(type => [type.id, type]));
+const indexService = window.__mediaLibraryIndex.getForVault(app, viewDoc);
+const snapshot = indexService.getSnapshot({ app, dv, typeMeta });
 
-const collections = allGroups
-  .filter(page => page.collection_kind === "collection")
-  .sort(sortByTitle);
-
-const series = allGroups
-  .filter(page => page.collection_kind === "series")
-  .sort(sortByTitle);
-
-const allWorks = dv.pages('"媒体库/作品"')
-  .where(page => page.note_type === "media")
-  .array();
-
-const dataCache = new Map();
-
-const dataFor = group => {
-  if (dataCache.has(group.file.path)) return dataCache.get(group.file.path);
-
-  if (group.collection_kind === "series") {
-    const members = sortWorks(allWorks.filter(work => pointsTo(work.series, group)));
-    const parentCollections = collections.filter(collection =>
-      toArray(group.collections).some(value => pointsTo(value, collection))
-    );
-    const data = { members, parentCollections, linkedSeries: [], independentMembers: members };
-    dataCache.set(group.file.path, data);
-    return data;
-  }
-
-  const linkedSeries = series.filter(seriesPage =>
-    toArray(seriesPage.collections).some(value => pointsTo(value, group))
-  );
-  const directMembers = allWorks.filter(work =>
-    toArray(work.collections).some(value => pointsTo(value, group))
-  );
-  const inheritedMembers = linkedSeries.flatMap(seriesPage =>
-    allWorks.filter(work => pointsTo(work.series, seriesPage))
-  );
-  const members = sortWorks(uniqueWorks([...directMembers, ...inheritedMembers]));
-  const independentMembers = sortWorks(directMembers.filter(work =>
-    !linkedSeries.some(seriesPage => pointsTo(work.series, seriesPage))
-  ));
-  const data = { members, parentCollections: [], linkedSeries, independentMembers };
-  dataCache.set(group.file.path, data);
-  return data;
-};
+const collections = snapshot.collections;
+const series = snapshot.series;
+const dataFor = group => snapshot.getGroupData(group);
 
 const coverFor = (group, members = []) => {
   const own = resourceUrl(group.cover, group.file.path);
@@ -259,7 +187,7 @@ const selectGroup = group => {
   if (compactLayout.matches) {
     root.classList.add("is-mobile-detail");
     syncMobileVisibility();
-    requestAnimationFrame(scrollAppToTop);
+    scope.requestAnimationFrame(scrollAppToTop);
   } else {
     panel.scrollTop = 0;
   }

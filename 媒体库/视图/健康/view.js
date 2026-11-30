@@ -2,7 +2,8 @@ await dv.view("媒体库/视图/健康规则");
 
 const works = dv.pages('"媒体库/作品"').where(page => page.note_type === "media").array();
 const records = dv.pages('"媒体库/记录"').where(page => page.note_type === "media_experience").array();
-const issues = window.__mediaLibraryHealth.inspect(works, records);
+const groups = dv.pages('"媒体库/合集"').where(page => page.note_type === "media_collection").array();
+const issues = window.__mediaLibraryHealth.inspect(works, records, groups);
 const root = dv.container.createDiv({ cls: "media-health-page" });
 const back = root.createEl("a", { cls: "internal-link", text: "← 媒体库" });
 back.setAttr("data-href", "媒体库/首页");

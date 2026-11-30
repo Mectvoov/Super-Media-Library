@@ -230,4 +230,85 @@ describe("Phase 3.4.2 — Search & Category Shared Index Integration", () => {
     viewB.unmount();
     sharedWindow.__mediaLibraryIndex.disposeAll();
   });
+
+  it("reuses shared MediaIndexService in Collection Relationship Index and Collection Page with accurate direct/inherited/independent members", async () => {
+    const env = createMockObsidian({ vaultName: "disposable-test-vault" });
+    seedSharedLibrary(env);
+    env.seedFile("媒体库/导航/合集索引.md", { note_type: "navigation", title: "合集索引" });
+    const sharedWindow = createSharedTestWindow(domain);
+
+    // Warm the index via Search first
+    const searchView = await mountRealView({
+      viewRelPath: "媒体库/视图/搜索/view.js",
+      env,
+      domain,
+      sharedWindow,
+      currentPath: "媒体库/导航/搜索.md"
+    });
+    const svc = sharedWindow.__mediaLibraryIndex.getForVault(env.app);
+    assert.equal(svc.getStats().fullRebuilds, 1);
+
+    // Mount Collection Relationship Index -> MUST be a warm cache hit!
+    const colIndexView = await mountRealView({
+      viewRelPath: "媒体库/视图/合集关系索引/view.js",
+      env,
+      domain,
+      sharedWindow,
+      currentPath: "媒体库/导航/合集索引.md"
+    });
+    assert.equal(svc.getStats().fullRebuilds, 1, "合集关系索引 must reuse warm snapshot");
+    assert.equal(svc.getStats().cacheHits, 1);
+
+    // Default selected group is 诺兰宇宙 (collection): 3 total works (2 inherited + 1 independent)
+    assert.equal(colIndexView.container.querySelector(".media-collection-index-total").textContent, "共 3 部作品");
+    const relRows = colIndexView.container.querySelectorAll(".media-collection-index-relation-title");
+    assert.equal(relRows.length, 1);
+    assert.equal(relRows[0].textContent, "黑暗骑士三部曲");
+    const indepWorks = colIndexView.container.querySelectorAll(".media-collection-index-work");
+    assert.equal(indepWorks.length, 1, "only Interstellar is an independent member of 诺兰宇宙");
+    assert.ok(indepWorks[0].textContent.includes("星际穿越"));
+
+    // Click linked series row -> switches panel to 黑暗骑士三部曲 (2 works ordered 2005 -> 2008)
+    colIndexView.container.querySelector(".media-collection-index-relation").dispatchEvent({ type: "click" });
+    assert.equal(colIndexView.container.querySelector(".media-collection-index-total").textContent, "共 2 部作品");
+    const seriesWorks = colIndexView.container.querySelectorAll(".media-collection-index-work");
+    assert.equal(seriesWorks.length, 2);
+    assert.ok(seriesWorks[0].textContent.includes("侠影之谜"));
+    assert.ok(seriesWorks[1].textContent.includes("黑暗骑士"));
+
+    // Mount Collection Page (合集页) -> ALSO warm cache hit!
+    const colPage = await mountRealView({
+      viewRelPath: "媒体库/视图/合集页/view.js",
+      env,
+      domain,
+      sharedWindow,
+      currentPath: "媒体库/合集/诺兰宇宙.md"
+    });
+    assert.equal(svc.getStats().fullRebuilds, 1, "合集页 must reuse warm snapshot");
+    assert.equal(svc.getStats().cacheHits, 2);
+    assert.ok(colPage.container.textContent.includes("诺兰宇宙"));
+    assert.ok(colPage.container.textContent.includes("星际穿越"));
+    assert.ok(colPage.container.textContent.includes("蝙蝠侠：黑暗骑士"));
+
+    // Remove series from collection -> incremental update -> remount 合集关系索引 shows 1 work
+    env.setFrontmatterDirect("媒体库/合集/黑暗骑士三部曲.md", { collections: [] });
+    svc.markDirtyPath("媒体库/合集/黑暗骑士三部曲.md");
+    colIndexView.unmount();
+    const colIndexAfter = await mountRealView({
+      viewRelPath: "媒体库/视图/合集关系索引/view.js",
+      env,
+      domain,
+      sharedWindow,
+      currentPath: "媒体库/导航/合集索引.md"
+    });
+    assert.equal(colIndexAfter.container.querySelector(".media-collection-index-total").textContent, "共 1 部作品");
+    assert.equal(colIndexAfter.container.querySelectorAll(".media-collection-index-relation").length, 0);
+    assert.equal(svc.getStats().incrementalUpdates, 1);
+    assert.equal(svc.getStats().fullRebuilds, 1);
+
+    searchView.unmount();
+    colPage.unmount();
+    colIndexAfter.unmount();
+    sharedWindow.__mediaLibraryIndex.disposeAll();
+  });
 });

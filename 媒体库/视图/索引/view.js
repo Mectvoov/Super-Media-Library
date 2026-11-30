@@ -855,7 +855,10 @@
 
       if (group.collection_kind === "series") {
         const members = sortWorksByRelease(seriesMembers.get(groupPath) || []);
-        const parentCollections = seriesParentCollections.get(groupPath) || [];
+        const rawParents = seriesParentCollections.get(groupPath) || [];
+        const parentCollections = rawParents.length > 1
+          ? [...rawParents].sort((l, r) => compareZh(titleOf(l), titleOf(r)))
+          : rawParents;
         const data = {
           members,
           parentCollections,
