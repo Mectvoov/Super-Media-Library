@@ -53,6 +53,7 @@ const js = `(async () => {
   const mb = app.plugins.getPlugin("obsidian-meta-bind-plugin");
   const sampleMetrics = () => ({
     galleryWatchers: window.__mediaLibraryGalleryWatchers?.size || 0,
+    indexActiveVaults: window.__mediaLibraryIndex?._debugVaultCount?.() || 0,
     vaultModify: Array.isArray(app.vault._?.modify) ? app.vault._.modify.length : null,
     vaultRename: Array.isArray(app.vault._?.rename) ? app.vault._.rename.length : null,
     vaultDelete: Array.isArray(app.vault._?.delete) ? app.vault._.delete.length : null,
@@ -249,11 +250,13 @@ await dv.view("媒体库/视图/合集页")
     report.scenarios.renameDelete = { oldKeyAfterRename, after: sampleMetrics() };
 
     report.final = sampleMetrics();
+    const indexVaultDelta = Math.max(0, (report.final.indexActiveVaults || 0) - (baseline.indexActiveVaults || 0));
     report.assertions = {
       watchersAtBaseline: report.final.galleryWatchers === baseline.galleryWatchers,
       vaultModifyAtBaseline: report.final.vaultModify === baseline.vaultModify,
-      vaultRenameAtBaseline: report.final.vaultRename === baseline.vaultRename,
-      vaultDeleteAtBaseline: report.final.vaultDelete === baseline.vaultDelete,
+      vaultRenameAtBaseline: report.final.vaultRename === baseline.vaultRename + indexVaultDelta,
+      vaultDeleteAtBaseline: report.final.vaultDelete === baseline.vaultDelete + indexVaultDelta,
+      indexSubscriptionsBoundedO1: (report.final.indexActiveVaults || 0) <= 1,
       metaBindAtBaseline: report.final.metaBindMountables === baseline.metaBindMountables,
       registryScopesAtBaseline: !report.final.registry || !baseline.registry
         || report.final.registry.activeScopes === baseline.registry.activeScopes,

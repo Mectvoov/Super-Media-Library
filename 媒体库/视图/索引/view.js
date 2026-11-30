@@ -1357,6 +1357,7 @@
      */
     const getSnapshot = ({ app = null, dv = null, works = null, groups = null, typeMeta = {}, forceRebuild = false } = {}) => {
       if (app) attachApp(app);
+      const resolvedDv = dv || app?.plugins?.plugins?.dataview?.api || null;
       const dvRevision = getDvRevision(app);
       const typeSig = signatureOfTypeMeta(typeMeta);
 
@@ -1393,7 +1394,7 @@
         && dirtyWorks.size <= BULK_DIRTY_THRESHOLD
         && dirtyGroups.size <= 10
         && snapshot.typeMetaSignature === typeSig
-        && (typeof dv?.page === "function" || Array.isArray(works) || Array.isArray(groups))
+        && (typeof resolvedDv?.page === "function" || Array.isArray(works) || Array.isArray(groups))
       );
 
       if (canIncremental) {
@@ -1403,11 +1404,11 @@
           const groupsMap = Array.isArray(groups)
             ? new Map(groups.map(g => [g?.file?.path, g]))
             : null;
-          if (!groupsMap && typeof dv?.page !== "function") {
+          if (!groupsMap && typeof resolvedDv?.page !== "function") {
             allPatched = false;
           } else {
             for (const gp of [...dirtyGroups]) {
-              const freshGroup = groupsMap ? groupsMap.get(gp) : dv.page(gp);
+              const freshGroup = groupsMap ? groupsMap.get(gp) : resolvedDv.page(gp);
               if (!freshGroup || freshGroup.note_type !== "media_collection") {
                 allPatched = false;
                 break;
@@ -1424,11 +1425,11 @@
           const worksMap = Array.isArray(works)
             ? new Map(works.map(w => [w?.file?.path, w]))
             : null;
-          if (!worksMap && typeof dv?.page !== "function") {
+          if (!worksMap && typeof resolvedDv?.page !== "function") {
             allPatched = false;
           } else {
             for (const wp of [...dirtyWorks]) {
-              const freshPage = worksMap ? worksMap.get(wp) : dv.page(wp);
+              const freshPage = worksMap ? worksMap.get(wp) : resolvedDv.page(wp);
               if (!freshPage || freshPage.note_type !== "media") {
                 allPatched = false;
                 break;
@@ -1454,10 +1455,10 @@
       // Full rebuild fallback (safe & linear O(W + G + E))
       const loadedWorks = Array.isArray(works)
         ? works
-        : (dv ? dv.pages('"媒体库/作品"').where(p => p.note_type === "media").array() : []);
+        : (resolvedDv ? resolvedDv.pages('"媒体库/作品"').where(p => p.note_type === "media").array() : []);
       const loadedGroups = Array.isArray(groups)
         ? groups
-        : (dv ? dv.pages('"媒体库/合集"').where(p => p.note_type === "media_collection").array() : []);
+        : (resolvedDv ? resolvedDv.pages('"媒体库/合集"').where(p => p.note_type === "media_collection").array() : []);
 
       generation += 1;
       snapshot = buildSnapshot({
@@ -1521,6 +1522,7 @@
       detachApp,
       markDirtyPath,
       invalidateAll,
+      peekSnapshot: () => snapshot,
       getSnapshot,
       buildAsync,
       dispose,
