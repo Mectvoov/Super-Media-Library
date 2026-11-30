@@ -1,7 +1,9 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/生命周期");
+await dv.view("媒体库/视图/索引");
 await dv.view("媒体库/视图/查询");
 
+const indexController = window.__mediaLibraryIndex;
 const queryController = window.__mediaLibraryQuery;
 const viewDoc = dv.container?.ownerDocument || document;
 const viewWin = viewDoc?.defaultView || window;
@@ -84,15 +86,13 @@ const setAppIcon = (element, name, fallback) => {
   element.setText(fallback);
 };
 
-const mediaPages = dv.pages('"媒体库/作品"')
-  .where(page => page.note_type === "media")
-  .array();
-const mediaGroups = dv.pages('"媒体库/合集"')
-  .where(page => page.note_type === "media_collection")
-  .array();
+const indexService = indexController.getForVault(app, viewDoc);
+const snapshot = indexService.getSnapshot({ app, dv, typeMeta });
+const entries = snapshot.entries;
+const mediaPages = entries.map(entry => entry.page);
 const browsableTypeDefinitions = typeController?.getBrowsableTypes(mediaPages)
   || typeDefinitions.filter(type => mediaPages.some(page => page.media_type === type.id));
-const entries = queryController.createIndex(mediaPages, mediaGroups, typeMeta);
+const browsableTypeIds = browsableTypeDefinitions.map(type => type.id);
 
 const stateKey = `media-library-search:${app.vault.getName()}`;
 const state = queryController.readState(stateKey, {
@@ -223,66 +223,6 @@ sortSelect.value = state.sort;
 const resultGrid = root.createDiv({ cls: "media-search-results" });
 const empty = root.createDiv({ cls: "media-search-empty" });
 
-const matchesText = entry => queryController.matches(entry, state.query);
-
-const matchesNonTypeFilters = entry => {
-  const { page } = entry;
-  if (state.status !== "all" && page.status !== state.status) return false;
-  const rating = numberFrom(page.rating);
-  if (state.rating === "high" && rating < 4) return false;
-  if (state.rating === "rated" && rating <= 0) return false;
-  if (state.rating === "unrated" && rating > 0) return false;
-  if (state.favorite && page.favorite !== true) return false;
-  return matchesText(entry);
-};
-
-const relevance = entry => {
-  if (!state.query) return 0;
-  const full = state.query;
-  const terms = full.split(" ").filter(Boolean);
-  let score = 0;
-  const scoreValues = (items, exact, prefix, contains) => {
-    let best = 0;
-    for (const item of items) {
-      if (item === full) best = Math.max(best, exact);
-      else if (item.startsWith(full)) best = Math.max(best, prefix);
-      else if (item.includes(full)) best = Math.max(best, contains);
-      for (const term of terms) {
-        if (item === term) best = Math.max(best, exact * 0.7);
-        else if (item.startsWith(term)) best = Math.max(best, prefix * 0.7);
-        else if (item.includes(term)) best = Math.max(best, contains * 0.7);
-      }
-    }
-    return best;
-  };
-  score += scoreValues(entry.sections.titles, 120, 90, 64);
-  score += scoreValues(entry.sections.people, 48, 38, 28);
-  score += scoreValues(entry.sections.relations, 42, 32, 24);
-  score += scoreValues(entry.sections.categories, 26, 20, 14);
-  score += scoreValues(entry.sections.identifiers, 22, 16, 12);
-  return score;
-};
-
-const compareEntries = (left, right) => {
-  const a = left.page;
-  const b = right.page;
-  if (state.sort === "relevance" && state.query) {
-    return relevance(right) - relevance(left)
-      || titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  }
-  if (state.sort === "rating") {
-    return numberFrom(b.rating) - numberFrom(a.rating)
-      || titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  }
-  if (state.sort === "year") {
-    return timestamp(b.release_date) - timestamp(a.release_date)
-      || titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  }
-  if (state.sort === "title") return titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  return timestamp(b.added_at) - timestamp(a.added_at)
-    || timestamp(b.file.mtime) - timestamp(a.file.mtime);
-};
-
 const creatorLine = page => {
   if (page.media_type === "book") {
     const authors = values(page.authors).slice(0, 3);
@@ -360,15 +300,10 @@ const renderCard = entry => {
 const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
   refresh.cancel();
-  const candidates = entries.filter(matchesNonTypeFilters);
-  const visible = candidates
-    .filter(entry => state.type === "all" || entry.page.media_type === state.type)
-    .sort(compareEntries);
+  const { visible, counts } = indexController.searchAndSort(entries, state, { typeIds: browsableTypeIds });
 
   for (const [key, refs] of typeButtons) {
-    const count = key === "all"
-      ? candidates.length
-      : candidates.filter(entry => entry.page.media_type === key).length;
+    const count = key === "all" ? counts.all : (counts[key] || 0);
     refs.count.setText(String(count));
     const selected = state.type === key;
     refs.button.toggleClass("is-active", selected);

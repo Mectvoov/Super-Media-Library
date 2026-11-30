@@ -1,5 +1,5 @@
 // Shared, read-only search rules for the full search and category pages.
-if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 6) {
+if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 7) {
   const scrollBindings = new WeakMap();
   const toArray = value => {
     if (!value) return [];
@@ -69,6 +69,9 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 6) {
     };
   };
   const createIndex = (pages, groups, typeMeta = {}) => {
+    if (window.__mediaLibraryIndex?.buildSnapshot) {
+      return window.__mediaLibraryIndex.buildSnapshot({ works: pages, groups, typeMeta }).entries;
+    }
     const seriesGroups = groups.filter(group => group.collection_kind === "series");
     const collectionGroups = groups.filter(group => group.collection_kind === "collection");
     return pages.map(page => {
@@ -106,10 +109,19 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 6) {
       };
     });
   };
-  const matches = (entry, query) => {
-    const terms = normalize(query).split(" ").filter(Boolean);
-    return terms.every(term => entry.haystack.includes(term));
+  const compileQuery = query => {
+    if (window.__mediaLibraryIndex?.compileQuery) return window.__mediaLibraryIndex.compileQuery(query);
+    const full = normalize(query);
+    return { full, terms: full ? full.split(" ").filter(Boolean) : [] };
   };
+  const matchesCompiled = (entry, compiled) => {
+    if (window.__mediaLibraryIndex?.matchesCompiled) {
+      return window.__mediaLibraryIndex.matchesCompiled(entry, compiled);
+    }
+    if (!compiled || !compiled.terms.length) return true;
+    return compiled.terms.every(term => entry.haystack.includes(term));
+  };
+  const matches = (entry, query) => matchesCompiled(entry, compileQuery(query));
   const readState = (key, defaults) => {
     try {
       const value = JSON.parse(window.localStorage.getItem(key) || "null");
@@ -201,5 +213,16 @@ if (!window.__mediaLibraryQuery || window.__mediaLibraryQuery.version !== 6) {
       },
     };
   };
-  window.__mediaLibraryQuery = { version: 6, normalize, createIndex, matches, readState, saveState, bindScroll, createRenderQueue };
+  window.__mediaLibraryQuery = {
+    version: 7,
+    normalize,
+    compileQuery,
+    matchesCompiled,
+    createIndex,
+    matches,
+    readState,
+    saveState,
+    bindScroll,
+    createRenderQueue
+  };
 }

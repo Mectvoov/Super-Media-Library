@@ -130,10 +130,11 @@ describe("Phase 3.3 — Simulated Lifecycle Stress (10 / 50 / 100 cycles on Real
       if (c === 10 || c === 50 || c === 100) {
         await sleep(160);
         checkpoints[c] = sample();
+        const indexActiveVaults = win.__mediaLibraryIndex?._debugVaultCount?.() || 0;
         assert.equal(checkpoints[c].galleryWatchers, 0, `cycle ${c}: galleryWatchers must be 0`);
         assert.equal(checkpoints[c].vaultModify, 0, `cycle ${c}: vaultModify must be 0`);
-        assert.equal(checkpoints[c].vaultRename, 0, `cycle ${c}: vaultRename must be 0`);
-        assert.equal(checkpoints[c].vaultDelete, 0, `cycle ${c}: vaultDelete must be 0`);
+        assert.equal(checkpoints[c].vaultRename, indexActiveVaults, `cycle ${c}: vaultRename must equal O(1) persistent index vault count (${indexActiveVaults})`);
+        assert.equal(checkpoints[c].vaultDelete, indexActiveVaults, `cycle ${c}: vaultDelete must equal O(1) persistent index vault count (${indexActiveVaults})`);
         assert.equal(checkpoints[c].metaBindMountables, baseline.metaBindMountables, `cycle ${c}: metaBindMountables must equal baseline (${baseline.metaBindMountables})`);
         assert.equal(checkpoints[c].observers, 0, `cycle ${c}: observers must be 0`);
         assert.equal(checkpoints[c].mediaQueries, 0, `cycle ${c}: mediaQueries must be 0`);
@@ -151,5 +152,10 @@ describe("Phase 3.3 — Simulated Lifecycle Stress (10 / 50 / 100 cycles on Real
     assert.equal(env.trace.length, traceCountAtEnd, "zero stray writes after all transactions settled and views disposed");
     assert.equal(extMountable.isMounted(), true, "unrelated external mountable must stay mounted");
     assert.equal(win.document.querySelectorAll(".media-work-relation-overlay, .media-collection-add-overlay").length, 0);
+
+    // Verify persistent MediaIndexService cleans up its O(1) vault subscriptions cleanly on disposeAll()
+    win.__mediaLibraryIndex?.disposeAll?.();
+    assert.equal(env.listenerCount("rename"), 0, "vaultRename must return to 0 after index disposeAll");
+    assert.equal(env.listenerCount("delete"), 0, "vaultDelete must return to 0 after index disposeAll");
   });
 });

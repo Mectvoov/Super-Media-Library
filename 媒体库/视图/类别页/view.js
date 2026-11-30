@@ -1,7 +1,9 @@
 await dv.view("媒体库/视图/主题");
 await dv.view("媒体库/视图/生命周期");
+await dv.view("媒体库/视图/索引");
 await dv.view("媒体库/视图/查询");
 
+const indexController = window.__mediaLibraryIndex;
 const queryController = window.__mediaLibraryQuery;
 const viewDoc = dv.container?.ownerDocument || document;
 const viewWin = viewDoc?.defaultView || window;
@@ -60,10 +62,13 @@ await dv.view("媒体库/视图/导航栏", {
 await dv.view("媒体库/视图/作品卡片");
 const artwork = window.__mediaLibraryCardArtwork;
 
-const metaForPage = page => Object.values(typeMeta).find(item => item.type === page.media_type) || {
-  type: page.media_type || "media",
-  label: "作品",
-  active: "进行中"
+const metaForPage = page => {
+  const item = typeMetaById[page.media_type];
+  return item ? { ...item, type: item.id } : {
+    type: page.media_type || "media",
+    label: "作品",
+    active: "进行中"
+  };
 };
 
 const toArray = value => {
@@ -163,17 +168,14 @@ const setAppIcon = (element, name) => {
   }
 };
 
-const allItems = dv.pages('"媒体库/作品"')
-  .where(page => page.note_type === "media"
-    && (!meta.type || page.media_type === meta.type)
-    && (meta.mode !== "pending" || page.status === "待体验")
-    && (meta.mode !== "paused" || page.status === "暂停"))
-  .array();
-const mediaGroups = dv.pages('"媒体库/合集"')
-  .where(page => page.note_type === "media_collection")
-  .array();
-const searchEntries = new Map(queryController.createIndex(allItems, mediaGroups, typeMetaById)
-  .map(entry => [entry.page.file.path, entry]));
+const indexService = indexController.getForVault(app, viewDoc);
+const snapshot = indexService.getSnapshot({ app, dv, typeMeta: typeMetaById });
+const categoryEntries = snapshot.entries.filter(({ page }) =>
+  (!meta.type || page.media_type === meta.type)
+  && (meta.mode !== "pending" || page.status === "待体验")
+  && (meta.mode !== "paused" || page.status === "暂停")
+);
+const allItems = categoryEntries.map(entry => entry.page);
 const browsableTypeDefinitions = typeController?.getBrowsableTypes(allItems)
   || typeDefinitions.filter(item => allItems.some(page => page.media_type === item.id));
 
@@ -261,22 +263,21 @@ if (setAppIcon(gridButton, "layout-grid") && setAppIcon(listButton, "list")) {
 const gallery = root.createDiv({ cls: "media-category-gallery" });
 const empty = root.createDiv({ cls: "media-category-empty" });
 
-const matchesFilter = page => {
-  const definition = filterDefs.find(([key]) => key === state.filter);
-  return definition ? definition[2](page) : true;
-};
+const filterPredicates = new Map(filterDefs.map(([key, , predicate]) => [key, predicate]));
+const zhCnCollator = typeof Intl !== "undefined" && typeof Intl.Collator === "function"
+  ? new Intl.Collator("zh-CN")
+  : null;
+const compareTitle = (a, b) => (zhCnCollator ? zhCnCollator.compare(a, b) : a.localeCompare(b, "zh-CN"));
 
-const matchesSearch = page => {
-  if (!state.query) return true;
-  const entry = searchEntries.get(page.file.path);
-  return entry ? queryController.matches(entry, state.query) : false;
-};
-
-const compareItems = (a, b) => {
-  if (state.sort === "rating") return Number(b.rating || 0) - Number(a.rating || 0) || titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  if (state.sort === "year") return timestamp(b.release_date) - timestamp(a.release_date) || titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  if (state.sort === "title") return titleFor(a).localeCompare(titleFor(b), "zh-CN");
-  return timestamp(b.added_at) - timestamp(a.added_at) || timestamp(b.file.mtime) - timestamp(a.file.mtime);
+const compareEntries = (a, b) => {
+  if (state.sort === "rating") {
+    return (Number(b.page.rating || 0) - Number(a.page.rating || 0)) || compareTitle(a.title, b.title);
+  }
+  if (state.sort === "year") {
+    return (b.releaseMs - a.releaseMs) || compareTitle(a.title, b.title);
+  }
+  if (state.sort === "title") return compareTitle(a.title, b.title);
+  return (b.addedAtMs - a.addedAtMs) || (b.mtimeMs - a.mtimeMs);
 };
 
 const renderCard = page => {
@@ -327,13 +328,22 @@ const renderCard = page => {
 const refresh = queryController.createRenderQueue(root, () => render(), scope);
 const render = () => {
   refresh.cancel();
-  const visible = allItems.filter(page => matchesFilter(page) && matchesSearch(page)).sort(compareItems);
+  const predicate = filterPredicates.get(state.filter);
+  const compiled = state.query ? indexController.compileQuery(state.query) : null;
+  const visible = [];
+  for (let i = 0; i < categoryEntries.length; i++) {
+    const entry = categoryEntries[i];
+    if (predicate && !predicate(entry.page)) continue;
+    if (compiled && !indexController.matchesCompiled(entry, compiled)) continue;
+    visible.push(entry);
+  }
+  if (visible.length > 1) visible.sort(compareEntries);
   gallery.empty();
   gallery.toggleClass("is-list", state.view === "list");
   empty.toggleClass("is-visible", visible.length === 0);
   const emptyLabel = meta.mode ? "作品" : meta.label;
   empty.setText(state.query ? `没有找到与“${search.value.trim()}”匹配的${emptyLabel}。` : `这里暂时没有${emptyLabel}。`);
-  for (const page of visible) renderCard(page);
+  for (const entry of visible) renderCard(entry.page);
   persistState();
 };
 
