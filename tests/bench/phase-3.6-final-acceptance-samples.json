@@ -1,0 +1,1165 @@
+{
+  "testedSource": "98daedec72e36a8883997a15ed4fc0d83219984e",
+  "runtime": "Obsidian 1.14.5 / macOS; media-library snippet enabled",
+  "timingUnit": "ms",
+  "layoutUnit": "CSS px",
+  "annualReview": [
+    {
+      "scale": 100,
+      "residue": 0,
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 56.7,
+        "medianMs": 51.2,
+        "p95Ms": 56.7,
+        "samplesMs": [
+          56.7,
+          49.7,
+          52.5,
+          51.2,
+          51,
+          52.2,
+          51.6,
+          50.9,
+          50.9
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 56.7,
+        "medianMs": 51.2,
+        "p95Ms": 56.7,
+        "samplesMs": [
+          56.7,
+          49.7,
+          52.5,
+          51.2,
+          51,
+          52.2,
+          51.6,
+          50.9,
+          50.9
+        ]
+      },
+      "firstDomNodes": 1068,
+      "finalDomNodes": 1068,
+      "images": {
+        "total": 76,
+        "lazy": 76,
+        "asyncDecode": 76,
+        "complete": 27
+      }
+    },
+    {
+      "scale": 500,
+      "residue": 0,
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 211.6,
+        "medianMs": 97.1,
+        "p95Ms": 211.6,
+        "samplesMs": [
+          211.6,
+          109.5,
+          81.3,
+          96.3,
+          92.7,
+          81.9,
+          97.8,
+          97.1,
+          113.8
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 256.2,
+        "medianMs": 130.8,
+        "p95Ms": 256.2,
+        "samplesMs": [
+          256.2,
+          148,
+          130.8,
+          96.3,
+          131.3,
+          130.9,
+          97.8,
+          97.1,
+          113.8
+        ]
+      },
+      "firstDomNodes": 4276,
+      "finalDomNodes": 4276,
+      "images": {
+        "total": 380,
+        "lazy": 380,
+        "asyncDecode": 380,
+        "complete": 135
+      }
+    },
+    {
+      "scale": 1000,
+      "residue": 0,
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 214,
+        "medianMs": 82.1,
+        "p95Ms": 214,
+        "samplesMs": [
+          214,
+          82.6,
+          81.8,
+          82.1,
+          82.7,
+          81.6,
+          137.4,
+          82.1,
+          81.6
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 288.2,
+        "medianMs": 175.6,
+        "p95Ms": 288.2,
+        "samplesMs": [
+          288.2,
+          175.8,
+          160.4,
+          176.9,
+          175.6,
+          160,
+          243.4,
+          173.3,
+          160.3
+        ]
+      },
+      "firstDomNodes": 5262,
+      "finalDomNodes": 8286,
+      "images": {
+        "total": 760,
+        "lazy": 760,
+        "asyncDecode": 760,
+        "complete": 270
+      }
+    },
+    {
+      "scale": 5000,
+      "residue": 0,
+      "firstUsable": {
+        "count": 9,
+        "coldMs": 462.6,
+        "medianMs": 184.5,
+        "p95Ms": 462.6,
+        "samplesMs": [
+          462.6,
+          192.7,
+          175.7,
+          175.1,
+          183.4,
+          184.6,
+          189.2,
+          184.5,
+          178
+        ]
+      },
+      "completeRender": {
+        "count": 9,
+        "coldMs": 1378,
+        "medianMs": 1165,
+        "p95Ms": 1378,
+        "samplesMs": [
+          1378,
+          1192.8,
+          1143.2,
+          1145.1,
+          1229.8,
+          1117.6,
+          1165,
+          1192.9,
+          1141.5
+        ]
+      },
+      "firstDomNodes": 8642,
+      "finalDomNodes": 40366,
+      "images": {
+        "total": 3800,
+        "lazy": 3800,
+        "asyncDecode": 3800,
+        "complete": 1350
+      }
+    }
+  ],
+  "smallSearch": [
+    {
+      "scale": 100,
+      "residue": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 73.5,
+            "medianMs": 46.2,
+            "p95Ms": 82.3,
+            "samplesMs": [
+              73.5,
+              45.5,
+              46.1,
+              45.1,
+              47.1,
+              82.3,
+              46.4,
+              45.8,
+              46.2
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 98.5,
+            "medianMs": 75.3,
+            "p95Ms": 107.7,
+            "samplesMs": [
+              98.5,
+              75.5,
+              75.8,
+              74.8,
+              75.3,
+              107.7,
+              75,
+              74.3,
+              74.2
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.7,
+            "medianMs": 1.4,
+            "p95Ms": 1.7,
+            "samplesMs": [
+              1.7,
+              1.3,
+              1.4,
+              1.5,
+              1.4,
+              1.5,
+              1.4,
+              1.4,
+              1.4
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "sync": {
+          "first": {
+            "count": 9,
+            "coldMs": 41.5,
+            "medianMs": 44.1,
+            "p95Ms": 44.9,
+            "samplesMs": [
+              41.5,
+              44.9,
+              41.9,
+              44.6,
+              43.6,
+              44.1,
+              44.1,
+              43.6,
+              44.6
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 72.6,
+            "medianMs": 74.5,
+            "p95Ms": 75.5,
+            "samplesMs": [
+              72.6,
+              75.5,
+              75.1,
+              75.5,
+              74.5,
+              75.3,
+              74.1,
+              74.5,
+              74.1
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 2.8,
+            "medianMs": 2.7,
+            "p95Ms": 2.8,
+            "samplesMs": [
+              2.8,
+              2.8,
+              2.8,
+              2.6,
+              2.7,
+              2.5,
+              2.7,
+              2.6,
+              2.6
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "adaptive-120": {
+          "first": {
+            "count": 9,
+            "coldMs": 45,
+            "medianMs": 45,
+            "p95Ms": 92.6,
+            "samplesMs": [
+              45,
+              47.8,
+              44.8,
+              44.7,
+              45.1,
+              45,
+              44.4,
+              92.6,
+              43.8
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 75.7,
+            "medianMs": 75.4,
+            "p95Ms": 124.7,
+            "samplesMs": [
+              75.7,
+              75.8,
+              75.4,
+              75.8,
+              75.2,
+              75.2,
+              75.1,
+              124.7,
+              74.2
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 2.7,
+            "medianMs": 2.7,
+            "p95Ms": 2.9,
+            "samplesMs": [
+              2.7,
+              2.7,
+              2.9,
+              2.9,
+              2.8,
+              2.8,
+              2.5,
+              2.7,
+              2.7
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        }
+      }
+    },
+    {
+      "scale": 500,
+      "residue": 0,
+      "modes": {
+        "progressive": {
+          "first": {
+            "count": 9,
+            "coldMs": 80.6,
+            "medianMs": 67,
+            "p95Ms": 80.6,
+            "samplesMs": [
+              80.6,
+              62.4,
+              73.3,
+              67,
+              49.9,
+              66.6,
+              67,
+              68.7,
+              62.9
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 179.1,
+            "medianMs": 166.3,
+            "p95Ms": 179.1,
+            "samplesMs": [
+              179.1,
+              160.3,
+              160.2,
+              166.3,
+              138.1,
+              166.9,
+              172.5,
+              170.3,
+              164.3
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.4,
+            "medianMs": 1.2,
+            "p95Ms": 1.4,
+            "samplesMs": [
+              1.4,
+              1.3,
+              1.2,
+              1.2,
+              1.1,
+              1.1,
+              1.1,
+              1.2,
+              1.1
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "sync": {
+          "first": {
+            "count": 9,
+            "coldMs": 121.1,
+            "medianMs": 118.9,
+            "p95Ms": 133.4,
+            "samplesMs": [
+              121.1,
+              41.6,
+              133.4,
+              118.5,
+              118.9,
+              120.7,
+              119.5,
+              118.8,
+              118.8
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 134.7,
+            "medianMs": 136,
+            "p95Ms": 156.5,
+            "samplesMs": [
+              134.7,
+              124.1,
+              156.5,
+              137.4,
+              135.1,
+              134.1,
+              142.7,
+              136,
+              145.8
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 12.3,
+            "medianMs": 12.1,
+            "p95Ms": 12.7,
+            "samplesMs": [
+              12.3,
+              11.7,
+              12.7,
+              11.8,
+              11.7,
+              12.2,
+              12.1,
+              12.1,
+              11.9
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        },
+        "adaptive-120": {
+          "first": {
+            "count": 9,
+            "coldMs": 80.4,
+            "medianMs": 62,
+            "p95Ms": 83.1,
+            "samplesMs": [
+              80.4,
+              73.8,
+              40.9,
+              83.1,
+              47.6,
+              47.9,
+              62,
+              62.2,
+              61.8
+            ]
+          },
+          "complete": {
+            "count": 9,
+            "coldMs": 176.1,
+            "medianMs": 163.2,
+            "p95Ms": 179.8,
+            "samplesMs": [
+              176.1,
+              163.3,
+              128.6,
+              179.8,
+              136.1,
+              136.3,
+              163,
+              163.2,
+              165.5
+            ]
+          },
+          "render": {
+            "count": 9,
+            "coldMs": 1.4,
+            "medianMs": 1.2,
+            "p95Ms": 1.4,
+            "samplesMs": [
+              1.4,
+              1.1,
+              1.2,
+              1.2,
+              1.2,
+              1.1,
+              1.2,
+              1.2,
+              1.3
+            ]
+          },
+          "flush": {
+            "count": 0,
+            "coldMs": 0,
+            "medianMs": 0,
+            "p95Ms": 0
+          }
+        }
+      }
+    }
+  ],
+  "navigation": [
+    {
+      "label": "baseline",
+      "ref": "6e50275",
+      "patched": false,
+      "probe": {
+        "views": [
+          {
+            "kind": "detail",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "detail-repeat",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "settings",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 591.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 126.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": 465,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-settings"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 591.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 126.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": 465,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-settings"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          }
+        ],
+        "cleanup": {
+          "attempted": 1,
+          "deleted": 1,
+          "failed": [],
+          "remainingPaths": [],
+          "remaining": 0
+        }
+      },
+      "interactionsExit": 1,
+      "screen": "baseline.png"
+    },
+    {
+      "label": "candidate",
+      "ref": "98daede",
+      "patched": false,
+      "probe": {
+        "views": [
+          {
+            "kind": "detail",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "detail-repeat",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 421.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": 311,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "settings",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 591.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 126.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": 465,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-settings"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 591.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 126.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": 465,
+              "pass": false,
+              "navCount": 1,
+              "navBeforeMain": false,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-settings"
+                ],
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ]
+              ]
+            }
+          }
+        ],
+        "cleanup": {
+          "attempted": 1,
+          "deleted": 1,
+          "failed": [],
+          "remainingPaths": [],
+          "remaining": 0
+        }
+      },
+      "interactionsExit": 1,
+      "screen": "candidate.png"
+    },
+    {
+      "label": "candidate-local-nav",
+      "ref": "98daede",
+      "patched": true,
+      "probe": {
+        "views": [
+          {
+            "kind": "detail",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "detail-repeat",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 311
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-work-hero is-movie uses-cover-backdrop"
+                ]
+              ]
+            }
+          },
+          {
+            "kind": "settings",
+            "early": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-library-settings"
+                ]
+              ]
+            },
+            "stable": {
+              "nav": {
+                "x": 376,
+                "y": 110.140625,
+                "w": 616,
+                "h": 47
+              },
+              "main": {
+                "x": 376,
+                "y": 177.140625,
+                "w": 616,
+                "h": 465
+              },
+              "delta": -67,
+              "pass": true,
+              "navCount": 1,
+              "navBeforeMain": true,
+              "sameParent": true,
+              "siblingClasses": [
+                [
+                  "DIV",
+                  "media-library-nav-shell"
+                ],
+                [
+                  "DIV",
+                  "media-library-settings"
+                ]
+              ]
+            }
+          }
+        ],
+        "cleanup": {
+          "attempted": 1,
+          "deleted": 1,
+          "failed": [],
+          "remainingPaths": [],
+          "remaining": 0
+        }
+      },
+      "interactionsExit": 0,
+      "screen": "candidate-local-nav.png"
+    }
+  ]
+}
