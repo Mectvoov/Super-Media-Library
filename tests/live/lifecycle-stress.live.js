@@ -195,11 +195,12 @@ await dv.view("媒体库/视图/合集页")
     await sleep(250);
     report.scenarios.multiPane = { during: duringMultiPane, after: sampleMetrics() };
 
-    // 4. Modal open while closing leaf + pending status callback during disposal
+    // 4. Modal open while closing leaf + accepted completion transaction during immediate close (Phase 3.3.1)
     const modalLeaf = app.workspace.getLeaf("tab");
     openedLeaves.push(modalLeaf);
     await modalLeaf.openFile(works[1], { state: { mode: "preview" } });
     const relBtn = await waitFor(() => modalLeaf.view?.containerEl?.querySelector(".media-work-relation-action"), 8000);
+    await waitFor(() => modalLeaf.view?.containerEl?.querySelector('.callout[data-callout="media-control"] select[data-media-experience-sync="true"]'), 8000);
     if (relBtn) relBtn.click();
     await sleep(50);
     const select = modalLeaf.view?.containerEl?.querySelector('.callout[data-callout="media-control"] select');
@@ -207,12 +208,27 @@ await dv.view("媒体库/视图/合集页")
       select.value = "已完成";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     }
+    // Immediately close leaf right after accepting status -> 已完成!
     modalLeaf.detach();
     openedLeaves.pop();
-    await sleep(500);
+    // Wait past Meta Bind syncInterval (200ms) + reconcileStatusTransition settle (280ms) + I/O
+    await sleep(750);
+    let persistedW2 = null;
+    await app.fileManager.processFrontMatter(works[1], fm => { persistedW2 = JSON.parse(JSON.stringify(fm)); });
+    const historyW2 = app.vault.getMarkdownFiles().filter(f => f.path.startsWith("媒体库/记录/") && f.basename.includes(works[1].basename));
+    let historyW2Fm = null;
+    if (historyW2[0]) {
+      await app.fileManager.processFrontMatter(historyW2[0], fm => { historyW2Fm = JSON.parse(JSON.stringify(fm)); });
+    }
     report.scenarios.modalAndPendingDispose = {
       remainingOverlays: document.querySelectorAll(".media-work-relation-overlay").length,
-      workStatusStillInProgress: app.metadataCache.getFileCache(works[1])?.frontmatter?.status === "进行中",
+      persistedStatus: persistedW2?.status,
+      persistedEpisode: persistedW2?.current_episode,
+      persistedFinishedAt: persistedW2?.finished_at || null,
+      historyRecordCount: historyW2.length,
+      historyRecordState: historyW2Fm?.record_state || null,
+      historyResult: historyW2Fm?.result || null,
+      pendingTransitions: window.__mediaLibraryHistory?._debugPendingTransitions?.() ?? null,
       metrics: sampleMetrics()
     };
 
@@ -244,6 +260,13 @@ await dv.view("媒体库/视图/合集页")
       registryObserversZero: !report.final.registry || report.final.registry.activeObservers === 0,
       registryTimersZero: !report.final.registry || report.final.registry.activeTimers === 0,
       noResidualOverlays: report.scenarios.modalAndPendingDispose.remainingOverlays === 0,
+      acceptedCompletionCommittedStatus: report.scenarios.modalAndPendingDispose.persistedStatus === "已完成",
+      acceptedCompletionFilledProgress: report.scenarios.modalAndPendingDispose.persistedEpisode === 12,
+      acceptedCompletionRecordedFinishedAt: Boolean(report.scenarios.modalAndPendingDispose.persistedFinishedAt),
+      acceptedCompletionCreatedHistory: report.scenarios.modalAndPendingDispose.historyRecordCount === 1
+        && report.scenarios.modalAndPendingDispose.historyRecordState === "ended"
+        && report.scenarios.modalAndPendingDispose.historyResult === "completed",
+      pendingTransitionsZero: report.scenarios.modalAndPendingDispose.pendingTransitions === 0,
       noObsoleteRenameKey: oldKeyAfterRename === false
     };
   } finally {

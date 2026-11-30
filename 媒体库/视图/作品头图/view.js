@@ -1800,12 +1800,6 @@ const mountProgress = host => {
     scope.addDomListener(statusSelect, "change", () => {
       currentStatus = statusSelect.value;
       render(savedProgress);
-      if (statusSelect.value !== "已完成") return;
-      if (!hasTotal) {
-        showNotice(`缺少总${config.unit === "页" ? "页数" : config.unit === "集" ? "集数" : "时长"}，无法自动补满进度`);
-        return;
-      }
-      scope.setTimeout(() => void executeProgressCommand({ kind: "absolute", value: liveTotal }), 80);
     });
     return true;
   };
@@ -1813,7 +1807,22 @@ const mountProgress = host => {
   render(savedProgress);
   if (!attachCompletionSync()) scope.setTimeout(attachCompletionSync, 180);
   const progressCallout = host.closest('.callout[data-callout="media-control"]');
-  progressCallout?.addEventListener("media-experience-started", () => {
+  scope.addDomListener(progressCallout, "media-status-transition-settled", event => {
+    const detail = event.detail || {};
+    if (detail.status) {
+      currentStatus = detail.status;
+      if (statusControl) statusControl.value = currentStatus;
+    }
+    if (typeof detail.progress === "number" && Number.isFinite(detail.progress)) {
+      savedProgress = detail.progress;
+    }
+    if (detail.finishedAt !== undefined) liveFinishedAt = detail.finishedAt || "";
+    render(savedProgress);
+    if (detail.status === "已完成" && detail.missingTotal) {
+      showNotice(`缺少总${config.unit === "页" ? "页数" : config.unit === "集" ? "集数" : "时长"}，无法自动补满进度`);
+    }
+  });
+  scope.addDomListener(progressCallout, "media-experience-started", () => {
     savedProgress = 0;
     pendingCommand = null;
     currentStatus = "进行中";
@@ -2094,77 +2103,20 @@ const mountDateControls = note => {
     controls.finished_at.input.dispatchEvent(new Event("input"));
   });
 
-  // 日期跟着状态走：状态变成「进行中」= 开始日期，变成「已完成」= 完成日期。
-  const recordDateForStatus = (field, labelText, expectedStatus, statusSelect) => {
-    if (scope.isDisposed() || pendingDates.has(field)) return;
-    const today = localToday();
-    if (statusSelect.value !== expectedStatus) return;
-    pendingDates.add(field);
-    scope.setTimeout(async () => {
-      if (scope.isDisposed() || statusSelect.value !== expectedStatus) {
-        pendingDates.delete(field);
-        return;
-      }
-      // 回到「进行中」时，旧的完成日期要清掉，否则开始会晚于结束
-      if (field === "started_at" && values.finished_at && values.finished_at < today) {
-        await controls.finished_at.commit("");
-      }
-      if (scope.isDisposed()) {
-        pendingDates.delete(field);
-        return;
-      }
-      const previous = values[field];
-      if (previous === today) {
-        pendingDates.delete(field);
-        return;
-      }
-      controls[field].input.value = today;
-      controls[field].input.dispatchEvent(new Event("input"));
-      const saved = await controls[field].commit(today);
-      pendingDates.delete(field);
-      if (saved && !scope.isDisposed()) showNotice(`${labelText}已记录为今天`);
-    }, 80);
-  };
-
-  // 回到「待体验」等于这次体验还没开始，两个日期一起清零。
-  const clearDatesForStatus = (expectedStatus, statusSelect) => {
-    if (scope.isDisposed() || statusSelect.value !== expectedStatus) return;
-    if (pendingDates.has("started_at") || pendingDates.has("finished_at")) return;
-    if (!values.started_at && !values.finished_at) return;
-    pendingDates.add("started_at");
-    pendingDates.add("finished_at");
-    scope.setTimeout(async () => {
-      if (scope.isDisposed() || statusSelect.value !== expectedStatus) {
-        pendingDates.delete("started_at");
-        pendingDates.delete("finished_at");
-        return;
-      }
-      if (values.finished_at) await controls.finished_at.commit("");
-      if (!scope.isDisposed() && values.started_at) await controls.started_at.commit("");
-      pendingDates.delete("started_at");
-      pendingDates.delete("finished_at");
-      if (!scope.isDisposed()) showNotice("日期已清零");
-    }, 80);
-  };
-
-  const attachStatusSync = () => {
-    const statusSelect = Array.from(callout.querySelectorAll("select")).find(select =>
-      Array.from(select.options || []).some(option => option.value === "已完成"));
-    if (!statusSelect || statusSelect.dataset.mediaDateSync === "true") return false;
-    statusSelect.dataset.mediaDateSync = "true";
-    scope.addDomListener(statusSelect, "change", () => {
-      if (statusSelect.value === "待体验") {
-        clearDatesForStatus("待体验", statusSelect);
-      } else if (statusSelect.value === "进行中") {
-        recordDateForStatus("started_at", labels.started, "进行中", statusSelect);
-      } else if (statusSelect.value === "已完成") {
-        recordDateForStatus("finished_at", labels.finished, "已完成", statusSelect);
-      }
-    });
-    return true;
-  };
-
-  if (!attachStatusSync()) scope.setTimeout(attachStatusSync, 180);
+  // 日期由统一的共享状态事务原子更新，视图存活时仅同步回显到输入框。
+  scope.addDomListener(callout, "media-status-transition-settled", event => {
+    const detail = event.detail || {};
+    if (detail.startedAt !== undefined && detail.startedAt !== values.started_at) {
+      values.started_at = detail.startedAt;
+      controls.started_at.input.value = detail.startedAt;
+      controls.started_at.input.dispatchEvent(new Event("input"));
+    }
+    if (detail.finishedAt !== undefined && detail.finishedAt !== values.finished_at) {
+      values.finished_at = detail.finishedAt;
+      controls.finished_at.input.value = detail.finishedAt;
+      controls.finished_at.input.dispatchEvent(new Event("input"));
+    }
+  });
 };
 
 const mountExperienceHistory = note => {
@@ -2468,42 +2420,63 @@ const mountExperienceHistory = note => {
       Array.from(select.options || []).some(option => option.value === "已完成"));
     if (!statusSelect || statusSelect.dataset.mediaExperienceSync === "true") return false;
     statusSelect.dataset.mediaExperienceSync = "true";
-    scope.addDomListener(statusSelect, "change", async () => {
+    scope.addDomListener(statusSelect, "change", () => {
       const previousStatus = liveStatus;
       const nextStatus = statusSelect.value;
       statusRevision += 1;
-      const requestedRevision = statusRevision;
       const requestedIndex = currentIndex;
       liveStatus = nextStatus;
+      const isEnding = nextStatus === "已完成" || nextStatus === "弃置";
+      if (isEnding) setBusy(true);
       renderHistory();
-      if (nextStatus === "已完成") {
-        void syncEndedExperience("completed");
-        return;
-      }
-      if (nextStatus === "弃置") {
-        void syncEndedExperience("abandoned");
-        return;
-      }
-      if (previousStatus !== "已完成" && previousStatus !== "弃置") return;
-      try {
-        if (!await waitScoped(360)) return;
-        if (scope.isDisposed() || requestedRevision !== statusRevision || liveStatus !== nextStatus) return;
-        await writeFrontmatter(frontmatter => {
-          if (experienceIndexFrom(frontmatter.experience_index) !== requestedIndex
-            || String(frontmatter.status || "") !== nextStatus) {
-            throw new Error("STALE_EXPERIENCE_ACTION");
-          }
-          if (previousStatus === "已完成") frontmatter.finished_at = null;
-        });
-        if (scope.isDisposed()) return;
-        if (previousStatus === "已完成") liveFinishedAt = "";
-        await withdrawExperienceSnapshot(requestedIndex);
-        if (!scope.isDisposed()) callout.dispatchEvent(new CustomEvent("media-experience-reopened"));
-      } catch (error) {
-        if (error.message === "STALE_EXPERIENCE_ACTION" || scope.isDisposed()) return;
-        console.error("撤销当前体验快照失败", error);
-        showNotice("重新打开当前记录失败，请稍后重试");
-      }
+
+      // Dispatch accepted business transaction independent of view lifetime (zero DOM references).
+      // Closing or navigating away releases UI resources immediately while persisted data stays consistent.
+      const txPromise = historyService.reconcileStatusTransition({
+        app,
+        domain,
+        workPath: page.file.path,
+        expectedIndex: requestedIndex,
+        previousStatus,
+        nextStatus,
+        typeController
+      });
+
+      const onSettled = scope.guard(outcome => {
+        if (isEnding) setBusy(false);
+        if (!outcome || outcome.outcome === "superseded" || outcome.outcome === "stale-index") {
+          renderHistory();
+          return;
+        }
+        if (outcome.status) liveStatus = outcome.status;
+        if (outcome.experienceIndex !== null && outcome.experienceIndex !== undefined) {
+          currentIndex = outcome.experienceIndex;
+          liveExperienceIndex = outcome.experienceIndex;
+        }
+        if (outcome.finishedAt !== undefined) liveFinishedAt = outcome.finishedAt || "";
+        callout.dispatchEvent(new CustomEvent("media-status-transition-settled", { detail: outcome }));
+        if (outcome.outcome === "abandoned") {
+          callout.dispatchEvent(new CustomEvent("media-finished-date-cleared"));
+        } else if (outcome.outcome === "reopened") {
+          callout.dispatchEvent(new CustomEvent("media-experience-reopened"));
+        }
+        if (outcome.historyError) {
+          console.error("体验历史同步失败", outcome.historyError);
+          showNotice(isEnding
+            ? "当前状态已保存，但体验历史保存失败，可在记录区重试"
+            : "重新打开当前记录失败，请稍后重试");
+        }
+        scope.setTimeout(renderHistory, 160);
+      });
+
+      const onRejected = scope.guard(error => {
+        if (isEnding) setBusy(false);
+        console.error("状态事务执行失败", error);
+        showNotice("状态联动更新失败，请刷新后检查进度与记录");
+        renderHistory();
+      });
+
+      txPromise.then(onSettled, onRejected);
     });
     return true;
   };

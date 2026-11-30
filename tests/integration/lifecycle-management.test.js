@@ -199,23 +199,21 @@ describe("Phase 3.3 — Lifecycle Management & Memory Reliability (Real Views)",
     idxView.unmount();
     assert.equal(win.__metrics.activeMediaQueryListeners.size, 0, "closing 合集关系索引 must remove matchMedia listener");
 
-    // L2 + L4: 作品头图 ResizeObserver + delayed write cancelled on dispose
-    const { note, select } = createDetailNoteHost(win.document, "进行中");
+    // L2 + L4: 作品头图 ResizeObserver + view-owned mount timers cancelled on immediate dispose
+    const { note } = createDetailNoteHost(win.document, "进行中");
     const detail = await mountRealView({ env, domain, sharedWindow: win, currentPath: wPath, viewRelPath: "媒体库/视图/作品头图/view.js", noteHost: note });
-    await sleep(220); // allow mountInteractiveControls to attach
     assert.ok(win.__metrics.activeObservers.size >= 1, "ResizeObserver active while mounted");
+    assert.ok(win.__metrics.activeTimers.size >= 1, "mountInteractiveControls view timers active before settle");
 
-    // Trigger status change to 已完成 (which schedules 80ms/360ms delayed writes), then IMMEDIATELY unmount!
+    // Immediately unmount BEFORE view-owned timers fire -> ZERO timers/observers left, ZERO writes!
     const traceBefore = env.trace.length;
-    select.value = "已完成";
-    select.dispatchEvent({ type: "change" });
     detail.unmount();
-    await sleep(450);
+    await sleep(250);
 
     assert.equal(win.__metrics.activeObservers.size, 0, "closing detail view must disconnect ResizeObserver");
-    assert.equal(win.__metrics.activeTimers.size, 0, "closing detail view must cancel pending timers");
+    assert.equal(win.__metrics.activeTimers.size, 0, "closing detail view must cancel pending view timers");
     const delayedWrites = env.trace.slice(traceBefore).filter(t => t.op === "processFrontMatter" || t.op === "create-req");
-    assert.equal(delayedWrites.length, 0, "disposed detail view must NOT execute delayed frontmatter/history writes");
+    assert.equal(delayedWrites.length, 0, "disposed detail view must NOT execute view-owned delayed writes");
 
     // L5: Modal open when parent view closes cleans up document keydown listener & overlay
     const relView = await mountRealView({ env, domain, sharedWindow: win, currentPath: wPath, viewRelPath: "媒体库/视图/作品关系/view.js" });

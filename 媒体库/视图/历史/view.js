@@ -3,7 +3,7 @@
 // Prevents duplicate creation, simultaneous completion races, cross-directory same-name
 // collisions, and metadata-cache lag issues while preserving all existing records and metadata.
 (() => {
-  const HISTORY_VERSION = 1;
+  const HISTORY_VERSION = 3;
 
   const EXPERIENCE_NOUNS = Object.freeze({
     book: "阅读",
@@ -21,6 +21,9 @@
     // Vault-scoped in-memory map: `${vaultName}:${workPath}:${index}` -> recordFilePath
     // Bridges Obsidian's asynchronous metadataCache delay immediately after vault.create().
     const recentRecordPaths = new Map();
+    // Bounded per-work status-transition coordinator (view-independent, holds zero DOM references).
+    const pendingTransitions = new Map();
+    const transitionSeqs = new Map();
 
     const numberFrom = value => {
       if (typeof value === "number") return Number.isFinite(value) ? value : 0;
@@ -613,6 +616,298 @@
       };
     };
 
+    /**
+     * View-independent, coalesced business transaction for accepted status changes
+     * (e.g., Meta Bind inlineSelect changes to 已完成 / 弃置 / 进行中 / 暂停 / 待体验).
+     * Holds ZERO DOM references so closing or navigating away from a view releases UI
+     * resources immediately while the accepted business transaction still completes cleanly.
+     */
+    const reconcileStatusTransition = ({
+      app,
+      domain,
+      workPath,
+      expectedIndex,
+      previousStatus = "",
+      nextStatus,
+      typeController = null,
+      settleDelayMs = null,
+      today = null
+    }) => {
+      if (!workPath || !nextStatus) {
+        return Promise.resolve({ outcome: "invalid", status: nextStatus || "" });
+      }
+      const vaultName = app.vault.getName();
+      const key = `${vaultName}::${workPath}`;
+      const seq = (transitionSeqs.get(key) || 0) + 1;
+      transitionSeqs.set(key, seq);
+
+      // Supersede any pending settle timer for the same work so rapid toggles/reopens win cleanly.
+      const prevPending = pendingTransitions.get(key);
+      if (prevPending) {
+        if (prevPending.timer !== null) {
+          clearTimeout(prevPending.timer);
+          prevPending.timer = null;
+        }
+        prevPending.resolveSuperseded?.();
+      }
+
+      const isLatest = () => transitionSeqs.get(key) === seq;
+      const expectedIdx = expectedIndex !== undefined && expectedIndex !== null
+        ? experienceIndexFrom(expectedIndex)
+        : null;
+
+      return new Promise((resolve, reject) => {
+        const entry = {
+          seq,
+          timer: null,
+          settled: false,
+          resolveSuperseded: () => {
+            if (entry.settled) return;
+            entry.settled = true;
+            if (pendingTransitions.get(key) === entry) pendingTransitions.delete(key);
+            resolve({ outcome: "superseded", status: nextStatus });
+          }
+        };
+        pendingTransitions.set(key, entry);
+
+        const execute = async () => {
+          entry.timer = null;
+          if (!isLatest()) {
+            entry.resolveSuperseded();
+            return;
+          }
+          try {
+            const workFile = app.vault.getAbstractFileByPath(workPath);
+            if (!workFile) {
+              if (!entry.settled) {
+                entry.settled = true;
+                if (pendingTransitions.get(key) === entry) pendingTransitions.delete(key);
+                resolve({ outcome: "missing", status: nextStatus });
+              }
+              return;
+            }
+
+            const nowStr = today || localToday();
+            const prevNorm = String(previousStatus || "");
+            const nextNorm = String(nextStatus || "");
+            let outcome = "noop";
+            let snapshotData = null;
+            let withdrawIndex = null;
+            let persistedProgress = null;
+            let persistedStartedAt = "";
+            let persistedFinishedAt = "";
+            let persistedStatus = nextNorm;
+            let persistedIndex = expectedIdx;
+            let missingTotal = false;
+
+            await domain.runFileWrite(vaultName, workFile.path, () => app.fileManager.processFrontMatter(workFile, frontmatter => {
+              if (!isLatest()) {
+                outcome = "superseded";
+                return;
+              }
+              const actualIndex = experienceIndexFrom(frontmatter.experience_index);
+              persistedIndex = actualIndex;
+              if (expectedIdx !== null && actualIndex !== expectedIdx) {
+                outcome = "stale-index";
+                return;
+              }
+
+              const actualStatus = String(frontmatter.status || "");
+              // If another pane concurrently moved the work to a third status (neither prev nor next), respect it.
+              if (actualStatus && actualStatus !== nextNorm && actualStatus !== prevNorm) {
+                outcome = "concurrent-status";
+                persistedStatus = actualStatus;
+                return;
+              }
+
+              const format = domain.formatFor(frontmatter, typeController);
+              const config = domain.progressConfigs[format];
+              const total = config
+                ? (config.fixedTotal ?? Math.max(0, Math.round(numberFrom(frontmatter[config.totalField]))))
+                : 0;
+              const knownTotal = total > 0;
+              const rawCur = config ? Math.max(0, Math.round(numberFrom(frontmatter[config.field]))) : 0;
+
+              frontmatter.status = nextNorm;
+              persistedStatus = nextNorm;
+
+              if (nextNorm === "已完成") {
+                if (!Object.prototype.hasOwnProperty.call(frontmatter, "experience_index")
+                  && !frontmatter.current_experience_origin) {
+                  frontmatter.current_experience_origin = "migrated";
+                }
+                const origin = frontmatter.current_experience_origin || "tracked";
+                frontmatter.experience_index = actualIndex;
+                if (config && knownTotal) {
+                  frontmatter[config.field] = total;
+                  persistedProgress = total;
+                } else {
+                  if (config && !knownTotal) missingTotal = true;
+                  persistedProgress = rawCur;
+                }
+                if (!dateText(frontmatter.finished_at)) {
+                  frontmatter.finished_at = nowStr;
+                }
+                frontmatter.last_activity_at = nowStr;
+                persistedStartedAt = dateText(frontmatter.started_at);
+                persistedFinishedAt = dateText(frontmatter.finished_at);
+                outcome = "completed";
+                snapshotData = {
+                  result: "completed",
+                  frontmatter: JSON.parse(JSON.stringify(frontmatter)),
+                  origin,
+                  format,
+                  title: frontmatter.title || workBasenameFromPath(workFile.path),
+                  mediaType: frontmatter.media_type || ""
+                };
+                return;
+              }
+
+              if (nextNorm === "弃置") {
+                if (!Object.prototype.hasOwnProperty.call(frontmatter, "experience_index")
+                  && !frontmatter.current_experience_origin) {
+                  frontmatter.current_experience_origin = "migrated";
+                }
+                const origin = frontmatter.current_experience_origin || "tracked";
+                frontmatter.experience_index = actualIndex;
+                frontmatter.finished_at = null;
+                frontmatter.last_activity_at = nowStr;
+                persistedProgress = rawCur;
+                persistedStartedAt = dateText(frontmatter.started_at);
+                persistedFinishedAt = "";
+                outcome = "abandoned";
+                snapshotData = {
+                  result: "abandoned",
+                  frontmatter: JSON.parse(JSON.stringify(frontmatter)),
+                  origin,
+                  format,
+                  title: frontmatter.title || workBasenameFromPath(workFile.path),
+                  mediaType: frontmatter.media_type || ""
+                };
+                return;
+              }
+
+              if (nextNorm === "进行中") {
+                if (prevNorm === "已完成" || prevNorm === "弃置") {
+                  if (prevNorm === "已完成") frontmatter.finished_at = null;
+                  withdrawIndex = actualIndex;
+                }
+                const currentFinished = dateText(frontmatter.finished_at);
+                if (currentFinished && currentFinished < nowStr) {
+                  frontmatter.finished_at = null;
+                }
+                if (!dateText(frontmatter.started_at)) {
+                  frontmatter.started_at = nowStr;
+                }
+                frontmatter.last_activity_at = nowStr;
+                persistedProgress = rawCur;
+                persistedStartedAt = dateText(frontmatter.started_at);
+                persistedFinishedAt = dateText(frontmatter.finished_at);
+                outcome = withdrawIndex !== null ? "reopened" : "active";
+                return;
+              }
+
+              if (nextNorm === "待体验") {
+                if (prevNorm === "已完成" || prevNorm === "弃置") {
+                  withdrawIndex = actualIndex;
+                }
+                frontmatter.started_at = null;
+                frontmatter.finished_at = null;
+                persistedProgress = rawCur;
+                persistedStartedAt = "";
+                persistedFinishedAt = "";
+                outcome = withdrawIndex !== null ? "reopened" : "pending";
+                return;
+              }
+
+              if (nextNorm === "暂停") {
+                if (prevNorm === "已完成" || prevNorm === "弃置") {
+                  if (prevNorm === "已完成") frontmatter.finished_at = null;
+                  withdrawIndex = actualIndex;
+                }
+                persistedProgress = rawCur;
+                persistedStartedAt = dateText(frontmatter.started_at);
+                persistedFinishedAt = dateText(frontmatter.finished_at);
+                outcome = withdrawIndex !== null ? "reopened" : "paused";
+              }
+            }));
+
+            let historyFile = null;
+            let historyError = null;
+            let withdrew = false;
+
+            if (isLatest() && snapshotData) {
+              try {
+                historyFile = await upsertExperienceSnapshot({
+                  app,
+                  domain,
+                  workFile,
+                  workPath: workFile.path,
+                  workTitle: snapshotData.title,
+                  mediaType: snapshotData.mediaType,
+                  mediaFormat: snapshotData.format,
+                  frontmatter: snapshotData.frontmatter,
+                  result: snapshotData.result,
+                  options: { origin: snapshotData.origin, today: nowStr, verifyWorkEnded: true },
+                  typeController
+                });
+              } catch (err) {
+                historyError = err;
+              }
+            } else if (isLatest() && withdrawIndex !== null) {
+              try {
+                withdrew = await withdrawExperienceSnapshot({
+                  app,
+                  domain,
+                  workPath: workFile.path,
+                  index: withdrawIndex
+                });
+              } catch (err) {
+                historyError = err;
+              }
+            }
+
+            if (!entry.settled) {
+              entry.settled = true;
+              if (pendingTransitions.get(key) === entry) pendingTransitions.delete(key);
+              resolve({
+                outcome,
+                status: persistedStatus,
+                experienceIndex: persistedIndex,
+                progress: persistedProgress,
+                startedAt: persistedStartedAt,
+                finishedAt: persistedFinishedAt,
+                missingTotal,
+                historyFile,
+                historyError,
+                withdrew
+              });
+            }
+          } catch (error) {
+            if (!entry.settled) {
+              entry.settled = true;
+              if (pendingTransitions.get(key) === entry) pendingTransitions.delete(key);
+              reject(error);
+            }
+          }
+        };
+
+        // Wait past Meta Bind's debounced MetadataManager syncInterval (default 200ms) so its
+        // cached frontmatter flush cannot overwrite progress/dates written by this transaction.
+        const mbPlugin = app.plugins?.getPlugin?.("obsidian-meta-bind-plugin")
+          || app.plugins?.plugins?.["obsidian-meta-bind-plugin"];
+        const mbSyncInterval = Number(mbPlugin?.settings?.syncInterval || 0);
+        const delay = settleDelayMs !== null && settleDelayMs !== undefined
+          ? Math.max(0, Number(settleDelayMs) || 0)
+          : (mbSyncInterval > 0 ? Math.min(1000, Math.max(260, mbSyncInterval + 80)) : 80);
+        if (delay === 0) {
+          void execute();
+        } else {
+          entry.timer = setTimeout(() => { void execute(); }, delay);
+        }
+      });
+    };
+
     return {
       version: HISTORY_VERSION,
       pathHash,
@@ -623,6 +918,8 @@
       upsertExperienceSnapshot,
       withdrawExperienceSnapshot,
       completeWorkAndRecord,
+      reconcileStatusTransition,
+      _debugPendingTransitions: () => pendingTransitions.size,
       createExperienceHistoryService
     };
   };

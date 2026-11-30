@@ -115,9 +115,10 @@ describe("Phase 3.3 — Simulated Lifecycle Stress (10 / 50 / 100 cycles on Real
           await hero.rerender();
           await gal.rerender();
         }
-        // Trigger pending status write right before dispose on every 15th cycle
+        // Trigger accepted status change on every 15th cycle right before closing view,
+        // verifying UI disposes immediately while business transaction still settles cleanly.
         if (c % 15 === 0) {
-          select.value = "已完成";
+          select.value = "暂停";
           select.dispatchEvent({ type: "change" });
         }
         hero.unmount();
@@ -127,6 +128,7 @@ describe("Phase 3.3 — Simulated Lifecycle Stress (10 / 50 / 100 cycles on Real
       }
 
       if (c === 10 || c === 50 || c === 100) {
+        await sleep(160);
         checkpoints[c] = sample();
         assert.equal(checkpoints[c].galleryWatchers, 0, `cycle ${c}: galleryWatchers must be 0`);
         assert.equal(checkpoints[c].vaultModify, 0, `cycle ${c}: vaultModify must be 0`);
@@ -139,13 +141,14 @@ describe("Phase 3.3 — Simulated Lifecycle Stress (10 / 50 / 100 cycles on Real
         assert.equal(checkpoints[c].docKeydown, 0, `cycle ${c}: docKeydown must be 0`);
         assert.equal(checkpoints[c].registry.activeScopes, 0, `cycle ${c}: activeScopes must be 0`);
         assert.equal(checkpoints[c].registry.activeDisposers, 0, `cycle ${c}: activeDisposers must be 0`);
+        assert.equal(win.__mediaLibraryHistory?._debugPendingTransitions?.() || 0, 0, `cycle ${c}: pendingTransitions must be 0`);
       }
     }
 
-    // Verify no delayed writes execute after all cycles complete
+    // Verify no delayed writes execute after settled transactions and all views disposed
     const traceCountAtEnd = env.trace.length;
-    await sleep(420);
-    assert.equal(env.trace.length, traceCountAtEnd, "zero delayed writes after all views disposed");
+    await sleep(320);
+    assert.equal(env.trace.length, traceCountAtEnd, "zero stray writes after all transactions settled and views disposed");
     assert.equal(extMountable.isMounted(), true, "unrelated external mountable must stay mounted");
     assert.equal(win.document.querySelectorAll(".media-work-relation-overlay, .media-collection-add-overlay").length, 0);
   });
